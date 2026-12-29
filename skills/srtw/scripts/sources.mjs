@@ -61,7 +61,9 @@ export function descriptors(source,q){
     case 'crossref':return ['https://api.crossref.org/works?query='+term+'&rows=4&select=DOI,title,published,issued,is-referenced-by-count,container-title,URL',
     t=>rows(JSON.parse(t).message?.items).filter(r=>r?.title?.[0]&&/^10\.[0-9]+\/\S+$/i.test(r.DOI)).map(r=>({doi:clean(r.DOI),url:safeLink('https://doi.org/'+r.DOI),title:untag(r.title[0]),year:num((r.published??r.issued)?.['date-parts']?.[0]?.[0]),citations:num(r['is-referenced-by-count'])})),4]
     case 'wiki':return ['https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch='+term+'&srlimit=3&format=json',
-    t=>rows(JSON.parse(t).query?.search).filter(a=>a?.title).map(a=>({title:clean(a.title),snippet:untag(a.snippet),url:'https://en.wikipedia.org/wiki/'+enc(clean(a.title).replace(/ /g,'_'))})),3]
+    t=>rows(JSON.parse(t).query?.search).filter(a=>a?.title).map(a=>({
+      pageId:Number.isSafeInteger(a.pageid)&&a.pageid>0?a.pageid:undefined,
+      title:clean(a.title),snippet:untag(a.snippet),url:'https://en.wikipedia.org/wiki/'+enc(clean(a.title).replace(/ /g,'_'))})),3]
     case 'npm':return ['https://registry.npmjs.org/-/v1/search?text='+term+'&size=6',t=>rows(JSON.parse(t).objects).map(o=>o?.package).filter(a=>a?.name).map(a=>({
       registry:'npm',name:clean(a.name,150),version:clean(a.version),url:'https://www.npmjs.com/package/'+enc(a.name),description:clean(a.description),updatedAt:iso(a.date),repoSlug:slugFromUrl(a.links?.repository)
     })),6]
@@ -90,7 +92,7 @@ export async function cross(s,p){
       const fb=await s.get('arxiv',fallbackUrl,fallback.phase,feed,{planId:fallback.id,text:true,more:a=>a.length>=4})
       if(fb.ok&&fb.data?.length){items=fb.data.slice(0,4);reqId=fb.request.id;actualQuery=fallback.query}
     }
-    return [source,items.map(item=>({...item,source,request:reqId,query:actualQuery}))]
+    return [source,items.map(item=>({...item,source,request:reqId,query:actualQuery,...(source==='wiki'?{phase}:{})}))]
   }))
   const data={}
   for(const [source,items] of entries)(data[source]??=[]).push(...items)
@@ -126,5 +128,15 @@ export function groupExternal(d={}){
     if(dup){dup.alsoSeen.push({url:item.url,source:item.source,request:item.request});continue}
     works.push({...item,alsoSeen:[]})
   }
-  return {hn,postmortems,registries,works,papers:d.arxiv??[],crossref:d.crossref??[],wiki:{articles:d.wiki??[]}}
+  // Preserve first-seen order. One page can appear under different titles.
+  const articles=[],byId=new Map(),byUrl=new Map()
+  for(const a of d.wiki||[]){
+    const prior=byId.get(a.pageId)||byUrl.get(a.url)
+    const page=prior||{...a,alsoSeen:[]}
+    if(prior)page.alsoSeen.push(a)
+    else articles.push(page)
+    if(a.pageId){page.pageId??=a.pageId;byId.set(a.pageId,page)}
+    if(a.url)byUrl.set(a.url,page)
+  }
+  return {hn,postmortems,registries,works,papers:d.arxiv??[],crossref:d.crossref??[],wiki:{articles}}
 }

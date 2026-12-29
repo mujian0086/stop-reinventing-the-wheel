@@ -123,8 +123,12 @@ export function discover(p,extra,repos=[],seeds=[]){
     .map(w=>entity(w.title,w.url,'paper',w.source,w.request,{
       level:'lead',matches:overlap(words(w.title+' '+(w.summary||'')),q).slice(0,5)}))
     .filter(x=>x?.matches.length).sort((a,b)=>b.matches.length-a.matches.length)
-  const lists=(extra.wiki?.articles||[]).filter(x=>/^(comparison|list|category) /i.test(x.title))
-    .map(x=>entity(x.title,x.url,'directory','wiki',x.request,{level:'lead'})).filter(Boolean)
+  const lists=(extra.wiki?.articles||[]).map(page=>{
+    const hits=[page,...(page.alsoSeen||[])]
+    const x=hits.find(a=>/^(comparison|list|category) /i.test(a.title))
+    return x&&entity(x.title,x.url,'directory','wiki',x.request,{level:'lead',pageId:page.pageId,
+      origins:hits.map(({request,phase,query,url})=>({request,phase,query,url}))})
+  }).filter(Boolean)
   const external=imported(p)
   const related=seeds.flatMap(seed=>seed.relations||[])
   const entries=[repos[0],products[0],papers[0],related[0],repos[1],lists.find(t=>overlap(words(t.title),q).length>=2),

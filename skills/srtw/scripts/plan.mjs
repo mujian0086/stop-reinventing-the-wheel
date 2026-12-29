@@ -15,6 +15,8 @@ export function validate(o) {
   invariant(typeof v.literal==='string'&&v.literal.length<=1500,'需求上限 1500 字符')
   v.literal=clean(v.literal,1500)
   for(const [k,max] of Object.entries(arrays))v[k]=stringList(v[k]??[],k,max,k==='needs'?350:k==='paths'?215:120)
+  invariant(v.discover||!(v.objects.length||v.actions.length),
+    '--object / --action require --discover (discover=true). 请先勾选发现模式并重新预览外发范围。')
   invariant(v.anchors.every(isSlug),'请用 owner/repo 指定仓库')
   invariant(v.paths.every(p=>pathOk(p)&&/\.(?:py|rs|cc|cpp|c|hpp|h|go|js|mjs|tsx?|jsx|kt|java|swift|dart|rb|cs|md|toml|txt|json|yaml|yml)$/i.test(p)),'检查路径只接受仓库内的源码或文档相对路径')
   invariant(!v.paths.length||v.anchors.length===1,'指定源码路径时请只指定一个仓库')
@@ -148,7 +150,9 @@ export function githubQuery(entry,p) {
 // A query id describes one first-pass request. Redirects and follow-ups never change its audience.
 export function schedule(p){
   if(p.boundary)return []
-  const jobs=[], add=(source,query,phase,kind)=>jobs.push({id:'Q'+(jobs.length+1),source,query,phase,kind})
+  // Keep the input term before source-specific quoting, prefixes and filters.
+  const jobs=[], add=(source,query,phase,kind,inputTerm=query)=>jobs.push({
+    id:'Q'+(jobs.length+1),source,query,phase,kind,inputTerm:kind==='anchor'?undefined:inputTerm})
   const enabled=s=>p.sources.includes(s)
   const adj=p.adjacents[0], q=p.crossSourceQueries
   const diversify=p.discover&&adj&&p.mechanisms.length&&p.mode!=='unwrap'
@@ -156,7 +160,7 @@ export function schedule(p){
   for(const source of p.sources){
     if(source==='github'){
       for(const slug of p.anchors)add(source,slug,p.mode==='unwrap'?'inspect':'anchor','anchor')
-      for(const t of p.tracks)add(source,githubQuery(t,p),t.track,t.track)
+      for(const t of p.tracks)add(source,githubQuery(t,p),t.track,t.track,t.query)
     }else if(source!=='pypi'&&q.length&&p.mode!=='unwrap'){
       const term=source===target?adj:source==='hn'&&p.contradictions.length?q[1]||q[0]:
         source==='npm'&&p.mechanisms.length>1&&p.deep?p.mechanisms[1]:q[0]
@@ -164,14 +168,14 @@ export function schedule(p){
     }
   }
   if(p.showHN)add('hn',p.mechanisms[0],'show','show')
-  if(p.wikiLists)add('wiki','intitle:Comparison '+(adj||p.mechanisms[0]),'comparison','directory')
+  if(p.wikiLists)add('wiki','intitle:Comparison '+(adj||p.mechanisms[0]),'comparison','directory',adj||p.mechanisms[0])
   // Conditional public searches share the same disclosure and audit path.
   if(!p.private&&!p.discover&&!p.noHop&&p.mode!=='unwrap'){
     const arxiv=jobs.find(j=>j.source==='arxiv')
     const broad=arxiv?.query.split(/\s+/).filter(t=>t.length>=2).map(t=>'all:'+t).join(' AND ')
-    if(broad)jobs.push({id:'Q'+(jobs.length+1),source:'arxiv',query:broad,phase:'fallback',
+    if(broad)jobs.push({id:'Q'+(jobs.length+1),source:'arxiv',query:broad,inputTerm:arxiv.inputTerm,phase:'fallback',
       kind:'conditional',condition:'if '+arxiv.id+' succeeds with zero papers and budget remains'})
-    if(p.deep&&enabled('hn')&&q[0])jobs.push({id:'Q'+(jobs.length+1),source:'hn',phase:'postmortem',
+    if(p.deep&&enabled('hn')&&q[0])jobs.push({id:'Q'+(jobs.length+1),source:'hn',phase:'postmortem',inputTerm:q[0],
       query:'('+q[0]+') (postmortem OR "why we" OR "stopped using" OR "moved away" OR "switched from" OR pitfalls)',
       kind:'conditional',condition:'deep search after initial calls if HN and budget remain available'})
   }
@@ -185,8 +189,10 @@ export function queryStatus(p,audit,preview=false){
     return {...job,status:preview?'planned':!r?'skipped':!r.ok?'failed':!r.rows?'empty':r.truncated?'cut':'ok',
       request:r?.id,rows:r?.rows,reason:r?.error||skip?.error||(!preview&&!r&&job.condition?'condition not met or source unavailable':undefined)}
   })
+  // Use the same equivalence as track deduplication, including merged mechanisms.
+  const assigned=new Set(planned.filter(j=>j.inputTerm).map(j=>norm(j.inputTerm)))
   if(!p.boundary&&p.mode!=='unwrap')for(const term of p.adjacents){
-    if(!planned.some(j=>j.query===term||j.source==='github'&&j.phase==='adjacent'&&j.query.startsWith(term+' ')))
+    if(!assigned.has(norm(term)))
       result.push({id:'Q'+(result.length+1),source:'—',query:term,phase:'adjacent',kind:'adjacent',status:'unassigned'})
   }
   return result

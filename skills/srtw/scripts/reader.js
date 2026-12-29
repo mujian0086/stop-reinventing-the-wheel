@@ -97,7 +97,7 @@ function begin(preserve=false){
     '<label class="findonly">'+tr('权衡词','Tradeoff')+'<input id="contradiction" placeholder="retention vs workload"></label>'+
     '<label class="findonly">'+tr('排除词（逗号分隔）','Avoid terms (comma-separated)')+'<input id="avoid" placeholder="cloud only"></label>'+
     '<label class="findonly">'+tr('许可（SPDX，逗号分隔）','License (SPDX, comma-separated)')+'<input id="licenses" placeholder="MIT, Apache-2.0"></label>'+
-    '<div class="checks">'+[['discover',tr('跨来源分配相邻词','Route adjacent terms')],['showHN','Show HN'],['wikiLists','Wiki · Comparison']].map(([id,label])=>'<label class="'+(id==='showHN'?'':'findonly')+'"><input type="checkbox" id="'+id+'">'+label+'</label>').join('')+'</div>'+
+    '<div class="checks">'+[['discover',tr('发现模式 · 跨来源分配相邻词','Discovery · route adjacent terms')],['showHN','Show HN'],['wikiLists','Wiki · Comparison']].map(([id,label])=>'<label class="'+(id==='showHN'?'':'findonly')+'"><input type="checkbox" id="'+id+'">'+label+'</label>').join('')+'</div>'+
     '<label class="findonly">'+tr('本地对象别名（逗号分隔）','Local object aliases (comma-separated)')+'<input id="objects"></label><label class="findonly">'+tr('本地动作别名','Local action aliases')+'<input id="actions"></label>'+
     '<label class="findonly">'+tr('本地补充公开链接，每行标题 | https://地址（不抓取）','Manual leads, one title | https://URL per line (no fetching)')+'<textarea id="external" rows="2"></textarea></label>'+
     '<div class="opts">'+choices.map(x=>'<label data-source="'+x+'"><input type="checkbox" name="src" value="'+x+'" '+(x!=='crates'?'checked':'')+'>'+sources[x]+'</label>').join('')+'</div>'+
