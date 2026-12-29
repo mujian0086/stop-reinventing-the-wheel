@@ -6,7 +6,7 @@ All functional checks below are **reproducible engineering checks**, **not** sta
 
 ## Offline Verification (Zero Network)
 
-- **Unit & integration tests (`node --test`)**: **100/100 passing** (includes regressions for brief `auth:true` rejection, preview credential isolation, MCP/desk auth refusal, 3-state `PASS`/`FAIL`/`INCONCLUSIVE` evaluation including empty HTTP-200 negative traps, source-aware `PAIR` vs `VERIFY` gating, English-input Markdown/Compact output, hard `--license`/`--avoid` enforcement on Small-Project Gems, arXiv fallback request ID attribution, PyPI `Source`/`Repository` URL priority, and safe HTML rendering).
+- **Unit & integration tests (`node --test`)**: **101/101 passing** (includes regressions for brief `auth:true` rejection, preview credential isolation, MCP/desk auth refusal, 3-state `PASS`/`FAIL`/`INCONCLUSIVE` evaluation including empty HTTP-200 negative traps, source-aware `PAIR` vs `VERIFY` gating, English-input Markdown/Compact output, bidirectional `EN ↔ 中文` workbench switch preserving all settings while invalidating stale confirmation and keeping outbound terms/sources identical, hard `--license`/`--avoid` enforcement on Small-Project Gems, arXiv fallback request ID attribution, PyPI `Source`/`Repository` URL priority, and safe HTML rendering).
 - **Offline microscopy replay (`node bench/replay.mjs`)**: **passing** (45 public leads, `JaneliaSciComp/chunkmirage` ranked #1, pinned commit `8fd4a52dfb24d0ad5e64b5219dc06c8a9d5cf95d`, `tensorstore_source.py#L150`, `VERIFY`, unsigned notes `HOLD`, zero live calls).
 - **CLI / MCP / Desk smoke checks**:
   - `node bin/prior-art.mjs deanchor ...`: exit 0, offline.

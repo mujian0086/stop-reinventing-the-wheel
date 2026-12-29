@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 import { evaluateCaseOutcome } from '../bench/run-eval.mjs'
 import { startDesk } from '../skills/prior-art-radar/scripts/desk.mjs'
 import { engine } from '../skills/prior-art-radar/scripts/engine.mjs'
@@ -325,4 +326,313 @@ test('acceptance fix: English input produces English Markdown/Compact output', (
   const compact = renderCompact(enReport)
   assert.match(compact, /Next:/)
   assert.match(compact, /source match/)
+})
+
+test('reader.js bidirectional EN/ZH toggle preserves all form settings, invalidates stale confirmation, and keeps outbound plan identical', async (t) => {
+  const apiCalls = []
+  const d = await startDesk({ log: false, transport: async () => json({ items: [] }) })
+  t.after(() => d.close())
+
+  const voidTags = new Set(['input', 'br', 'hr', 'img', 'meta', 'link'])
+  const decodeHtml = (s) =>
+    s
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+
+  function matchSimple(el, sel) {
+    const hasNotHidden = sel.includes(':not([hidden])')
+    const cleaned = sel.replace(':not([hidden])', '')
+    if (cleaned.startsWith('#')) return el.id === cleaned.slice(1)
+    if (cleaned.startsWith('.')) return (el.className || '').split(/\s+/).includes(cleaned.slice(1))
+    const tagMatch = cleaned.match(/^([a-z0-9]+)/i)
+    if (tagMatch && el.tag !== tagMatch[1].toLowerCase()) return false
+    for (const m of cleaned.matchAll(/\[([^\]=]+)(?:=(?:"([^"]*)"|([^\]]*)))?\]/g)) {
+      const k = m[1]
+      const expected = m[2] ?? m[3]
+      if (!Object.hasOwn(el.attrs, k)) return false
+      if (expected !== undefined && el.attrs[k] !== expected) return false
+    }
+    if (hasNotHidden && el.hidden) return false
+    if (cleaned.includes(':checked') && !el.checked) return false
+    return true
+  }
+
+  function queryAll(node, selector) {
+    const parts = selector.trim().split(/\s+/)
+    const walk = (cur, out) => {
+      for (const ch of cur.children) {
+        out.push(ch)
+        walk(ch, out)
+      }
+      return out
+    }
+    const all = walk(node, [])
+    if (parts.length === 1) return all.filter((el) => matchSimple(el, parts[0]))
+    if (parts.length === 2) {
+      return all.filter((el) => {
+        if (!matchSimple(el, parts[1])) return false
+        let p = el.parent
+        while (p) {
+          if (matchSimple(p, parts[0])) return true
+          p = p.parent
+        }
+        return false
+      })
+    }
+    throw new Error('Unsupported selector in test shim: ' + selector)
+  }
+
+  function parseHtml(html, parent) {
+    const children = []
+    const stack = [{ children, node: parent }]
+    const re = /<!--[\s\S]*?-->|<\/([a-z0-9-]+)\s*>|<([a-z0-9-]+)((?:\s+[^=>\s]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>|([^<]+)/gi
+    let m
+    while ((m = re.exec(html))) {
+      const top = stack[stack.length - 1]
+      if (m[1]) {
+        const closeTag = m[1].toLowerCase()
+        for (let i = stack.length - 1; i > 0; i--) {
+          if (stack[i].node.tag === closeTag) {
+            stack.length = i
+            break
+          }
+        }
+      } else if (m[2]) {
+        const tag = m[2].toLowerCase()
+        const attrs = {}
+        for (const am of (m[3] || '').matchAll(/([a-z0-9:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)) {
+          attrs[am[1].toLowerCase()] = decodeHtml(am[2] ?? am[3] ?? am[4] ?? '')
+        }
+        const el = makeEl(tag, attrs, top.node)
+        top.children.push(el)
+        if (!voidTags.has(tag) && !m[0].endsWith('/>')) stack.push({ children: el.children, node: el })
+      } else if (m[4]) {
+        top.node._textParts.push(decodeHtml(m[4]))
+      }
+    }
+    return children
+  }
+
+  function makeEl(tag, attrs = {}, parent = null) {
+    const listeners = new Map()
+    const dataset = {}
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+        dataset[camel] = v
+      }
+    }
+    let rawHtml = ''
+    const el = {
+      tag,
+      attrs,
+      dataset,
+      parent,
+      children: [],
+      _textParts: [],
+      id: attrs.id || '',
+      className: attrs.class || '',
+      checked: Object.hasOwn(attrs, 'checked'),
+      open: Object.hasOwn(attrs, 'open'),
+      hidden: Object.hasOwn(attrs, 'hidden'),
+      disabled: Object.hasOwn(attrs, 'disabled'),
+      inert: false,
+      _value: Object.hasOwn(attrs, 'value') ? attrs.value : undefined,
+      get value() {
+        if (this.tag === 'textarea') return this._value !== undefined ? this._value : this._textParts.join('')
+        return this._value ?? ''
+      },
+      set value(v) {
+        this._value = String(v)
+      },
+      get innerHTML() {
+        return rawHtml
+      },
+      set innerHTML(s) {
+        rawHtml = String(s)
+        this._textParts = []
+        this.children = parseHtml(rawHtml, this)
+      },
+      get textContent() {
+        return this._textParts.join('') + this.children.map((c) => c.textContent).join('')
+      },
+      set textContent(s) {
+        rawHtml = ''
+        this.children = []
+        this._textParts = [String(s)]
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, [])
+        listeners.get(type).push(fn)
+      },
+      dispatchEvent(ev) {
+        ev.target ||= this
+        ev.preventDefault ||= () => {}
+        let cur = this
+        while (cur) {
+          for (const fn of cur._listeners?.get(ev.type) || []) fn(ev)
+          cur = cur.parent
+        }
+      },
+      querySelector(sel) {
+        return queryAll(this, sel)[0] || null
+      },
+      querySelectorAll(sel) {
+        return queryAll(this, sel)
+      },
+      closest(sel) {
+        let cur = this
+        while (cur && cur.tag !== '#doc') {
+          if (matchSimple(cur, sel)) return cur
+          cur = cur.parent
+        }
+        return null
+      },
+      scrollIntoView() {},
+      focus() {},
+      _listeners: listeners,
+    }
+    return el
+  }
+
+  const root = makeEl('div', { id: 'root' })
+  const payload = makeEl('script', { id: 'payload' })
+  payload.textContent = JSON.stringify({ report: { plan: { literal: '显微切片' } }, desk: true, version: '1.0.0' })
+  const doc = makeEl('#doc')
+  doc.children = [payload, root]
+  root.parent = doc
+  const byId = (id) => queryAll(doc, '#' + id)[0] || null
+
+  const document = {
+    getElementById: byId,
+    querySelectorAll: (sel) => queryAll(doc, sel),
+    createElement: (tag) => makeEl(tag),
+  }
+  const win = {
+    scrollTo() {},
+    addEventListener() {},
+    innerWidth: 1280,
+  }
+  const ctx = vm.createContext({
+    document,
+    window: win,
+    innerWidth: 1280,
+    navigator: { language: 'zh-CN' },
+    location: { search: '' },
+    URL,
+    URLSearchParams,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    performance,
+    AbortController,
+    structuredClone,
+    Blob,
+    confirm: () => true,
+    fetch: async (url, opts) => {
+      const body = opts?.body ? JSON.parse(opts.body) : null
+      const res = await fetch(url === 'api' ? d.url + 'api' : url, {
+        ...opts,
+        headers: { ...(opts?.headers || {}), origin: d.origin },
+      })
+      if (url === 'api' && body) {
+        const cloned = await res.clone().json().catch(() => null)
+        apiCalls.push({ action: body.action, input: body.input, status: res.status, data: cloned })
+      }
+      return res
+    },
+  })
+
+  const readerSrc = readFileSync(new URL('../skills/prior-art-radar/scripts/reader.js', import.meta.url), 'utf8')
+  vm.runInContext(readerSrc, ctx, { filename: 'reader.js' })
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 25))
+  const snapshotForm = () => ({
+    idea: byId('idea').value,
+    needs: byId('needs').value,
+    protect: byId('protect').checked,
+    deep: byId('deep').checked,
+    issues: byId('issues').checked,
+    configOpen: byId('config').open,
+    mechanisms: byId('mechanisms').value,
+    adjacents: byId('adjacents').value,
+    contradiction: byId('contradiction').value,
+    avoid: byId('avoid').value,
+    licenses: byId('licenses').value,
+    budget: byId('budget').value,
+    sources: document.querySelectorAll('[name=src]').filter((el) => el.checked).map((el) => el.value),
+  })
+
+  // Set non-default form values including privacy mode and narrow sources.
+  byId('idea').value = 'private internal codename X'
+  byId('needs').value = 'slice=slice|subvolume'
+  byId('protect').checked = true
+  byId('deep').checked = false
+  byId('issues').checked = false
+  byId('config').open = true
+  byId('mechanisms').value = 'chunked arrays\narray storage'
+  byId('adjacents').value = 'volume rendering'
+  byId('contradiction').value = 'random access vs compression'
+  byId('avoid').value = 'cloud only'
+  byId('licenses').value = 'MIT, Apache-2.0'
+  byId('budget').value = '12'
+  for (const el of document.querySelectorAll('[name=src]')) {
+    el.checked = el.value === 'github' || el.value === 'pypi'
+  }
+  const initialForm = snapshotForm()
+
+  // 1. Preview in Chinese.
+  byId('spec').dispatchEvent({ type: 'submit', target: byId('spec') })
+  await flush()
+  const plan1 = apiCalls.filter((c) => c.action === 'plan').at(-1)
+  assert.equal(plan1.status, 200)
+  assert.equal(plan1.input.private, true)
+  assert.deepEqual(plan1.input.sources, ['github', 'pypi'])
+  assert.doesNotMatch(JSON.stringify(plan1.data.preview.outbound), /private|codename/i)
+  assert.match(byId('previewBox').innerHTML, /这些内容会公开查询/)
+  assert.match(byId('previewBox').innerHTML, /确认并检索/)
+
+  // 2. Toggle ZH -> EN: form preserved, stale confirmation invalidated.
+  document.querySelectorAll('button[data-do="lang"]')[0].dispatchEvent({ type: 'click' })
+  assert.deepEqual(snapshotForm(), initialForm)
+  assert.doesNotMatch(byId('previewBox').innerHTML, /data-do="run"/)
+  const staleRunBtn = makeEl('button', { 'data-do': 'run' }, root)
+  staleRunBtn.dispatchEvent({ type: 'click', target: staleRunBtn })
+  await flush()
+  assert.equal(apiCalls.filter((c) => c.action === 'run').length, 0)
+
+  // 3. Re-preview in English: identical input & outbound, English confirmation copy.
+  byId('spec').dispatchEvent({ type: 'submit', target: byId('spec') })
+  await flush()
+  const plan2 = apiCalls.filter((c) => c.action === 'plan').at(-1)
+  assert.equal(plan2.status, 200)
+  assert.deepEqual(plan2.input, plan1.input)
+  assert.deepEqual(plan2.data.preview.outbound, plan1.data.preview.outbound)
+  const enPreviewHtml = byId('previewBox').innerHTML
+  assert.match(enPreviewHtml, /02 \/ PREVIEW · OFFLINE/)
+  assert.match(enPreviewHtml, /Public queries to send/)
+  assert.match(enPreviewHtml, /Confirm &amp; search →|Confirm & search →/)
+  assert.match(enPreviewHtml, /Save brief/)
+  assert.doesNotMatch(enPreviewHtml, /这些内容会公开查询|确认并检索/)
+
+  // 4. Toggle EN -> ZH: form preserved, stale confirmation invalidated, outbound still identical.
+  document.querySelectorAll('button[data-do="lang"]')[0].dispatchEvent({ type: 'click' })
+  assert.deepEqual(snapshotForm(), initialForm)
+  assert.doesNotMatch(byId('previewBox').innerHTML, /data-do="run"/)
+  staleRunBtn.dispatchEvent({ type: 'click', target: staleRunBtn })
+  await flush()
+  assert.equal(apiCalls.filter((c) => c.action === 'run').length, 0)
+
+  byId('spec').dispatchEvent({ type: 'submit', target: byId('spec') })
+  await flush()
+  const plan3 = apiCalls.filter((c) => c.action === 'plan').at(-1)
+  assert.equal(plan3.status, 200)
+  assert.deepEqual(plan3.input, plan1.input)
+  assert.deepEqual(plan3.data.preview.outbound, plan1.data.preview.outbound)
+  assert.match(byId('previewBox').innerHTML, /这些内容会公开查询/)
+  assert.equal(apiCalls.filter((c) => c.action === 'run').length, 0)
 })
