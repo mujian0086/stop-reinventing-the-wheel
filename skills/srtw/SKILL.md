@@ -1,10 +1,10 @@
 ---
-name: prior-art-radar
-description: Use SRTW (Stop Reinventing the Wheel) when asked to search before building, find reusable tools, or 先查轮子. Reframe the goal, search across sources, discover small projects, trace npm/PyPI/crates.io dependencies to pinned source lines, and suggest a verification test.
+name: srtw
+description: Stop Reinventing the Wheel (SRTW). Use when asked to run srtw, search before building, find reusable tools, or 先查轮子. Multi-source prior-art search for AI coding agents — reframe the goal, discover overlooked small projects, trace npm/PyPI/crates.io dependencies to pinned source lines, and suggest a verification test.
 license: MIT
 ---
 
-# SRTW — Prior-Art Radar
+# SRTW (Stop Reinventing the Wheel)
 
 Use Node.js 20.11 or later. Zero external dependencies. Resolve `scripts/cli.mjs` relative to this skill. Do not install or run code discovered in results.
 
@@ -16,4 +16,4 @@ Use Node.js 20.11 or later. Zero external dependencies. Resolve `scripts/cli.mjs
 
 Return a concise decision memo in the user's language: what can be reused (including overlooked low-star components), what remains uncertain, what evidence would flip the choice, and the cheapest next check. Cite primary links. Never claim universal absence or auto-approve architecture.
 
-The optional stdio MCP entry `node scripts/cli.mjs mcp` exposes `prior_art_deanchor`, `prior_art_plan`, `prior_art_retrieve`, `prior_art_expand_terms`, and `prior_art_unwrap`.
+The optional stdio MCP entry `node scripts/cli.mjs mcp` (server `srtw`) exposes `srtw_deanchor`, `srtw_plan`, `srtw_retrieve`, `srtw_expand_terms`, and `srtw_unwrap`.

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { engine } from '../skills/prior-art-radar/scripts/engine.mjs'
+import { engine } from '../skills/srtw/scripts/engine.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CASES_PATH = resolve(HERE, 'eval-cases.json')

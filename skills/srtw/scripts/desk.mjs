@@ -33,7 +33,7 @@ export async function startDesk({open=false,log=true,idle=20*60*1000,transport}=
       touch()
       return send(200,renderHtml(demo,{desk:true}),'text/html')
     }
-    if(req.url!==root+'api'||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json'||req.headers['x-prior-art']!=='workspace')return send(403,{error:'请求未被允许'})
+    if(req.url!==root+'api'||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json'||req.headers['x-srtw']!=='workspace')return send(403,{error:'请求未被允许'})
     if(active)return send(409,{error:'请先完成或取消当前检索。'})
     const ctrl=new AbortController()
     active=ctrl
@@ -76,7 +76,7 @@ export async function startDesk({open=false,log=true,idle=20*60*1000,transport}=
   origin='http://127.0.0.1:'+server.address().port
   const url=origin+root
   touch()
-  if(log)console.error('\n  Prior-Art Radar  ·  仅本机可用\n  '+url+'\n\n  关闭窗口或按 Ctrl+C 停止。空闲 20 分钟自动结束。无需登录。\n')
+  if(log)console.error('\n  SRTW  ·  仅本机可用\n  '+url+'\n\n  关闭窗口或按 Ctrl+C 停止。空闲 20 分钟自动结束。无需登录。\n')
   if(open){
     const exe=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open'
     execFile(exe,[url],{windowsHide:true,timeout:12000},err=>{if(err&&log)console.error('如未打开，请在浏览器访问上方本地地址。')})

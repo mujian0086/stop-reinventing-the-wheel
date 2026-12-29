@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {plan} from '../skills/prior-art-radar/scripts/plan.mjs'
-import {repo,groupExternal} from '../skills/prior-art-radar/scripts/sources.mjs'
-import {inspectDocument,rank,readingList,families} from '../skills/prior-art-radar/scripts/evidence.mjs'
-import {routes,vocabulary,delta} from '../skills/prior-art-radar/scripts/explore.mjs'
-import {finish} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {hash} from '../skills/prior-art-radar/scripts/common.mjs'
+import {plan} from '../skills/srtw/scripts/plan.mjs'
+import {repo,groupExternal} from '../skills/srtw/scripts/sources.mjs'
+import {inspectDocument,rank,readingList,families} from '../skills/srtw/scripts/evidence.mjs'
+import {routes,vocabulary,delta} from '../skills/srtw/scripts/explore.mjs'
+import {finish} from '../skills/srtw/scripts/engine.mjs'
+import {hash} from '../skills/srtw/scripts/common.mjs'
 const p=plan({mechanisms:['pencil stroke'],needs:['压力=pressure','平滑=smoothing','矢量=vector']})
 function item(name='ink/a',desc='Pencil stroke pressure',props={},hit={}){
   return repo({full_name:name,description:desc,license:{spdx_id:'MIT'},...props},{rank:2,query:'pencil stroke',...hit})

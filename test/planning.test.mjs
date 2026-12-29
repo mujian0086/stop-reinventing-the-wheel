@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {plan,validate,outbound} from '../skills/prior-art-radar/scripts/plan.mjs'
-import {engine} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {parseArgs} from '../skills/prior-art-radar/scripts/cli.mjs'
-import {publicQuery,isSlug,slugFromUrl,safeLink} from '../skills/prior-art-radar/scripts/common.mjs'
-import {norm,localMatches,roots} from '../skills/prior-art-radar/scripts/language.mjs'
+import {plan,validate,outbound} from '../skills/srtw/scripts/plan.mjs'
+import {engine} from '../skills/srtw/scripts/engine.mjs'
+import {parseArgs} from '../skills/srtw/scripts/cli.mjs'
+import {publicQuery,isSlug,slugFromUrl,safeLink} from '../skills/srtw/scripts/common.mjs'
+import {norm,localMatches,roots} from '../skills/srtw/scripts/language.mjs'
 
 const local={literal:'内部产品 code-name 不公开',mechanisms:['public mechanism'],private:true}
 test('raw sensitive goal is neither a request nor an output label in private mode',()=>{

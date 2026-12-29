@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {plan} from '../skills/prior-art-radar/scripts/plan.mjs'
-import {Session} from '../skills/prior-art-radar/scripts/net.mjs'
-import {engine} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {inspect,issues,dependencies,claims,raw} from '../skills/prior-art-radar/scripts/inspect.mjs'
-import {scanFile,traceCode,selectPaths} from '../skills/prior-art-radar/scripts/trace.mjs'
+import {plan} from '../skills/srtw/scripts/plan.mjs'
+import {Session} from '../skills/srtw/scripts/net.mjs'
+import {engine} from '../skills/srtw/scripts/engine.mjs'
+import {inspect,issues,dependencies,claims,raw} from '../skills/srtw/scripts/inspect.mjs'
+import {scanFile,traceCode,selectPaths} from '../skills/srtw/scripts/trace.mjs'
 const session=(transport,opts={})=>new Session({sources:['github'],clock:new Map(),transport,...opts})
 const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status,headers})
 const file=(path,size=1000,mode='100644')=>({type:'blob',path,size,mode})

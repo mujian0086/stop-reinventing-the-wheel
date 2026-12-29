@@ -7,11 +7,11 @@ import {basename,dirname,resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {once} from 'node:events'
-import {renderHtml,renderMarkdown} from '../skills/prior-art-radar/scripts/render.mjs'
-import {startDesk} from '../skills/prior-art-radar/scripts/desk.mjs'
-import {engine} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {handleJsonRpcMessage} from '../skills/prior-art-radar/scripts/mcp-server.mjs'
-const cli=fileURLToPath(new URL('../bin/prior-art.mjs',import.meta.url))
+import {renderHtml,renderMarkdown} from '../skills/srtw/scripts/render.mjs'
+import {startDesk} from '../skills/srtw/scripts/desk.mjs'
+import {engine} from '../skills/srtw/scripts/engine.mjs'
+import {handleJsonRpcMessage} from '../skills/srtw/scripts/mcp-server.mjs'
+const cli=fileURLToPath(new URL('../bin/srtw.mjs',import.meta.url))
 const run=(args,input,cwd)=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:8000,windowsHide:true,shell:false,input,cwd,env:{SystemRoot:process.env.SystemRoot,PATH:''}})
 const body={mode:'scout',literal:'small sample',sources:['github'],noIssues:true,noHop:true}
 const r=await engine(body,{clock:new Map(),transport:async()=>new Response(JSON.stringify({items:[{full_name:'demo/example',description:'small sample </script><b>inert text</b>'}]}))})
@@ -38,7 +38,7 @@ test('loopback plans are local and bound to the exact confirmation, with single 
   assert.equal(home.headers.get('cache-control'),'no-store')
   assert.equal(home.headers.get('x-frame-options'),'DENY')
   assert.match(await home.text(),/"desk":true/)
-  const post=(obj,origin=d.origin)=>fetch(d.url+'api',{method:'POST',body:JSON.stringify(obj),headers:{origin,'x-prior-art':'workspace','content-type':'application/json'}})
+  const post=(obj,origin=d.origin)=>fetch(d.url+'api',{method:'POST',body:JSON.stringify(obj),headers:{origin,'x-srtw':'workspace','content-type':'application/json'}})
   assert.equal((await post({action:'run',input:body})).status,400)
   assert.equal((await post({action:'plan',input:body},'https://example.org')).status,403)
   assert.equal((await fetch(d.origin+'/')).status,403)
@@ -57,7 +57,7 @@ test('loopback plans are local and bound to the exact confirmation, with single 
 })
 test('CLI keeps local brief, private original, output and input paths distinct',()=>{
   const base=realpathSync(tmpdir())
-  const dir=mkdtempSync(join(base,'prior-art-io-'))
+  const dir=mkdtempSync(join(base,'srtw-io-'))
   try{
     const brief=JSON.stringify({literal:'private sample 中文',private:true,mechanisms:['document storage']})
     const preview=run(['plan','--brief','-','--json'],brief,dir)
@@ -83,7 +83,7 @@ test('CLI keeps local brief, private original, output and input paths distinct',
     assert.deepEqual(JSON.parse(cmp.stdout).changed,[])
   }finally{
     const actual=realpathSync(dir)
-    if(dirname(actual)===base&&/^prior-art-io-[a-zA-Z0-9_-]{6}$/.test(basename(actual)))rmSync(actual,{recursive:true,maxRetries:2})
+    if(dirname(actual)===base&&/^srtw-io-[a-zA-Z0-9_-]{6}$/.test(basename(actual)))rmSync(actual,{recursive:true,maxRetries:2})
   }
 })
 const rpc=(method,params,id=1)=>({jsonrpc:'2.0',method,id,params})
@@ -91,12 +91,12 @@ test('MCP preview and retrieval use the same outbound plan, unknown inputs are r
   const common={query:'voice over',sources:['github'],include_issues:false,budget:1}
   const mock={clock:new Map(),transport:async()=>new Response('{"items":[]}')}
   const call=(name,args)=>handleJsonRpcMessage(rpc('tools/call',{name,arguments:args}),mock)
-  const p=(await call('prior_art_plan',common)).result.structuredContent
-  const s=(await call('prior_art_retrieve',common)).result.structuredContent
+  const p=(await call('srtw_plan',common)).result.structuredContent
+  const s=(await call('srtw_retrieve',common)).result.structuredContent
   assert.equal(p.cost.requests,0)
   assert.deepEqual(p.outbound,s.outbound)
   assert.equal(s.cost.requests,1)
-  assert.equal((await call('prior_art_plan',{...common,notAllowed:true})).result.isError,true)
+  assert.equal((await call('srtw_plan',{...common,notAllowed:true})).result.isError,true)
   assert.equal((await call('unknown',{})).error.code,-32602)
   assert.equal((await handleJsonRpcMessage({jsonrpc:'2.0',method:'notifications/initialized'})),null)
 })
@@ -112,7 +112,7 @@ test('stdio newline frames support explicit initialization, tool discovery, ping
 test('stdio byte-framed UTF-8 call also works across arbitrarily split writes',async t=>{
   const child=spawn(process.execPath,[cli,'mcp'],{shell:false,windowsHide:true,env:{SystemRoot:process.env.SystemRoot,PATH:''}})
   t.after(()=>{if(child.exitCode===null)child.kill()})
-  const payload=JSON.stringify(rpc('tools/call',{name:'prior_art_plan',arguments:{query:'本地语音识别'}}))
+  const payload=JSON.stringify(rpc('tools/call',{name:'srtw_plan',arguments:{query:'本地语音识别'}}))
   let out=''
   child.stdout.on('data',x=>out+=x)
   const done=once(child,'close')

@@ -62,7 +62,7 @@ function save(name,s,type='application/json'){
 }
 async function call(data,signal,plain=false){
   if(!desk)throw Error(tr('离线报告没有联网功能','Offline reports cannot make network requests'))
-  const res=await fetch('api',{method:'POST',signal,credentials:'omit',redirect:'error',cache:'no-store',headers:{'content-type':'application/json','x-prior-art':'workspace'},body:JSON.stringify(data)})
+  const res=await fetch('api',{method:'POST',signal,credentials:'omit',redirect:'error',cache:'no-store',headers:{'content-type':'application/json','x-srtw':'workspace'},body:JSON.stringify(data)})
   if(!res.ok)throw Error((await res.json()).error||tr('本机服务未响应','Local server did not respond'))
   return plain?res.text():res.json()
 }
@@ -87,7 +87,7 @@ function begin(preserve=false){
   view='home'
   if(!preserve)formDraft={}
   put(banner((previous?button('back',tr('返回','Back'),'plain'):'')+button('demo',tr('示例','Example'),'neutral')+button('close',tr('结束','Quit'),'plain'))+
-    '<main class="wrap" id="main"><section class="intro"><div class="eyebrow">Prior-Art Radar</div><h1>'+tr('动手前，先查一查','Check before you build.')+'</h1><p>'+tr('跨仓库、包与论文检索，直达源码行。','Search repos, packages, and papers. Inspect source lines first.')+'</p></section>'+
+    '<main class="wrap" id="main"><section class="intro"><div class="eyebrow">SRTW</div><h1>'+tr('动手前，先查一查','Check before you build.')+'</h1><p>'+tr('跨仓库、包与论文检索，直达源码行。','Search repos, packages, and papers. Inspect source lines first.')+'</p></section>'+
     '<div class="grid home"><section class="box form"><div class="switch">'+button('find',tr('搜方案','Search'),'selected')+button('inspect',tr('查仓库','Inspect Repo'))+'</div>'+
     '<form id="spec"><div id="fields"></div>'+
     '<div class="checks"><label><input id="protect" type="checkbox">'+tr('仅发公开词','Public terms only')+'</label><label><input id="deep" type="checkbox" checked>'+tr('深查源码','Deep source trace')+'</label></div>'+
@@ -452,7 +452,7 @@ root.addEventListener('click',async ev=>{
     }
     if(act==='run')await run()
     if(act==='cancel')controller?.abort()
-    if(act==='brief'&&currentInput)save('prior-art-brief.json',JSON.stringify(Object.fromEntries(Object.entries(currentInput).filter(([k])=>k!=='mode')),null,2))
+    if(act==='brief'&&currentInput)save('srtw-brief.json',JSON.stringify(Object.fromEntries(Object.entries(currentInput).filter(([k])=>k!=='mode')),null,2))
     if(act==='tab'){tab=v;drawTab();$('tabs').scrollIntoView({block:'nearest'})}
     if(act==='pick'){selected=+v;drawList();if(innerWidth<850)$('detail').scrollIntoView({behavior:'smooth',block:'start'})}
     if(act==='toggle'){
@@ -469,11 +469,11 @@ root.addEventListener('click',async ev=>{
       $('fileNeeds').value=p.needs.filter(n=>n.explicit).map(n=>(n.shared?'!':'')+n.label+'='+n.terms.join('|')).join('\n')
       for(const box of document.querySelectorAll('[name=src]'))box.checked=p.sources.includes(box.value)
     }
-    if(act==='json')save('prior-art-report.json',JSON.stringify(report,null,2))
-    if(act==='html')save('prior-art-report.html',await call({action:'html'},undefined,true),'text/html;charset=utf-8')
-    if(act==='downloadNotes'){save('prior-art-review.json',JSON.stringify(notes,null,2));dirty=false;tell('已生成本地核验表，请保留原报告以便对照。')}
+    if(act==='json')save('srtw-report.json',JSON.stringify(report,null,2))
+    if(act==='html')save('srtw-report.html',await call({action:'html'},undefined,true),'text/html;charset=utf-8')
+    if(act==='downloadNotes'){save('srtw-review.json',JSON.stringify(notes,null,2));dirty=false;tell('已生成本地核验表，请保留原报告以便对照。')}
     if(act==='restore')$('restoreFile').click()
-    if(act==='saveDecision'&&checked)save('prior-art-decision.json',JSON.stringify(checked,null,2))
+    if(act==='saveDecision'&&checked)save('srtw-decision.json',JSON.stringify(checked,null,2))
     if(act==='check'){
       checked=localRecords.check(report,notes)
       $('verdict').innerHTML=recordSummary(checked)

@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {engine,compareReports} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {template,review} from '../skills/prior-art-radar/scripts/verdict.mjs'
-import {rank,readingList} from '../skills/prior-art-radar/scripts/evidence.mjs'
-import {renderCompact,renderHtml} from '../skills/prior-art-radar/scripts/render.mjs'
-const r=JSON.parse(readFileSync(new URL('../skills/prior-art-radar/references/demo.json',import.meta.url)))
+import {engine,compareReports} from '../skills/srtw/scripts/engine.mjs'
+import {template,review} from '../skills/srtw/scripts/verdict.mjs'
+import {rank,readingList} from '../skills/srtw/scripts/evidence.mjs'
+import {renderCompact,renderHtml} from '../skills/srtw/scripts/render.mjs'
+const r=JSON.parse(readFileSync(new URL('../skills/srtw/references/demo.json',import.meta.url)))
 globalThis.fetch=async()=>{throw Error('offline')}
 const lead='JaneliaSciComp/chunkmirage'
 const raw=r.repos.flatMap(x=>x.hits.map(h=>({fullName:x.fullName,description:x.description,topics:x.topics,language:x.language,

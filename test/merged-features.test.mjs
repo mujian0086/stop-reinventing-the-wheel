@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT, SOURCES } from '../skills/prior-art-radar/scripts/common.mjs'
-import { Session, resolveGithubToken } from '../skills/prior-art-radar/scripts/net.mjs'
-import { engine } from '../skills/prior-art-radar/scripts/engine.mjs'
-import { githubQuery } from '../skills/prior-art-radar/scripts/plan.mjs'
-import { extractSmallProjectGems } from '../skills/prior-art-radar/scripts/verdict.mjs'
-import { renderCompact, renderMarkdown } from '../skills/prior-art-radar/scripts/render.mjs'
+import { DEFAULT, SOURCES } from '../skills/srtw/scripts/common.mjs'
+import { Session, resolveGithubToken } from '../skills/srtw/scripts/net.mjs'
+import { engine } from '../skills/srtw/scripts/engine.mjs'
+import { githubQuery } from '../skills/srtw/scripts/plan.mjs'
+import { extractSmallProjectGems } from '../skills/srtw/scripts/verdict.mjs'
+import { renderCompact, renderMarkdown } from '../skills/srtw/scripts/render.mjs'
 
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), { status, headers })
 

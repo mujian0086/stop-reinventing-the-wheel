@@ -37,7 +37,7 @@ export function renderCompact(r){
   const en=isEnglish(r)
   const state=en?stateEn:stateZh
   const dTitle=en?(decisionTitleEn[r.decision.state]||r.decision.title):r.decision.title
-  const out=['# Prior-Art Radar · '+md(dTitle),md(r.decision.why),(en?'Next: ':'下一步　')+md(r.decision.next)]
+  const out=['# SRTW · '+md(dTitle),md(r.decision.why),(en?'Next: ':'下一步　')+md(r.decision.next)]
   const f=r.plan?.framing
   if(f?.routes.length)out.push((en?'Smallest test: ':'最小实验　')+md(f.experiment))
   if(r.disagreement)out.push(en?'Cross-check: '+md(r.disagreement.challenger)+' ranked #1 by retrieval, #'+r.disagreement.criteriaRank+' by criteria.':'交叉复核　'+md(r.disagreement.challenger)+' 在检索顺序上排首位，按条件排第 '+r.disagreement.criteriaRank+'。')
@@ -62,9 +62,9 @@ export function renderCompact(r){
 export function renderMarkdown(r){
   const en=isEnglish(r)
   const state=en?stateEn:stateZh
-  if(r.framingOnly)return [en?'# Prior-Art Radar · Local Reframe':'# Prior-Art Radar · 本机拆解','',md(r.rung0_literal),'',...frameText(r,en),en?'No network requests made.':'本次未联网。'].join('\n')
+  if(r.framingOnly)return [en?'# SRTW · Local Reframe':'# SRTW · 本机拆解','',md(r.rung0_literal),'',...frameText(r,en),en?'No network requests made.':'本次未联网。'].join('\n')
   const heading=en?(r.preview?'Preview':r.results?'Repository Inspection':r.terms?'Vocabulary Leads':r.entered?'Snapshot Comparison':'Prior-Art Report'):(r.preview?'本地预览':r.results?'拆仓记录':r.terms?'术语线索':r.entered?'两次记录对比':'选型记录')
-  const lines=['# Prior-Art Radar · '+heading,'']
+  const lines=['# SRTW · '+heading,'']
   if(r.example)lines.push('> '+md(r.example),'')
   if(r.plan?.literal)lines.push((en?'**Goal:** ':'**需求** ')+md(r.plan.literal),'')
   const d=r.decision
@@ -150,5 +150,5 @@ export function renderHtml(report,{desk=false}={}){
   const csp="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-"+digest+"'; connect-src "+(desk?"'self'":"'none'")
   const text=report?renderMarkdown(report):''
   const fallback=text+(report?.repos?.length?'\n\n## Raw candidates\n'+report.repos.map(r=>clean(r.fullName)+' · '+clean(r.description,500)).join('\n'):'')
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="'+esc(csp)+'"><title>Stop Reinventing the Wheel · Prior-Art Radar</title><style>'+css+'</style></head><body><a class="skip" href="#main">Skip to content</a><div id="root"></div><noscript><pre>'+esc(fallback||'Enable JavaScript in your browser or use the CLI.')+'</pre></noscript><script type="application/json" id="payload">'+safeJson({report,desk,version:VERSION})+'</script><script>'+js+'</script></body></html>'
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="'+esc(csp)+'"><title>Stop Reinventing the Wheel (SRTW)</title><style>'+css+'</style></head><body><a class="skip" href="#main">Skip to content</a><div id="root"></div><noscript><pre>'+esc(fallback||'Enable JavaScript in your browser or use the CLI.')+'</pre></noscript><script type="application/json" id="payload">'+safeJson({report,desk,version:VERSION})+'</script><script>'+js+'</script></body></html>'
 }

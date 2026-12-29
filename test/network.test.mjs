@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setTimeout as delay} from 'node:timers/promises'
-import {Session} from '../skills/prior-art-radar/scripts/net.mjs'
-import {engine} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {hash} from '../skills/prior-art-radar/scripts/common.mjs'
-import {feed} from '../skills/prior-art-radar/scripts/sources.mjs'
+import {Session} from '../skills/srtw/scripts/net.mjs'
+import {engine} from '../skills/srtw/scripts/engine.mjs'
+import {hash} from '../skills/srtw/scripts/common.mjs'
+import {feed} from '../skills/srtw/scripts/sources.mjs'
 const session=(transport,extra={})=>new Session({sources:['github'],clock:new Map(),transport,...extra})
 const g='https://api.github.com/',search=g+'search/repositories?q=',repoUrl=g+'repos/demo/reader'
 const json=(obj,status=200,headers={})=>new Response(JSON.stringify(obj),{status,headers})

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {plan} from '../skills/prior-art-radar/scripts/plan.mjs'
-import {repo,groupExternal} from '../skills/prior-art-radar/scripts/sources.mjs'
-import {inspectDocument} from '../skills/prior-art-radar/scripts/evidence.mjs'
-import {finish,compareReports} from '../skills/prior-art-radar/scripts/engine.mjs'
-import {review,template,smallestCover} from '../skills/prior-art-radar/scripts/verdict.mjs'
+import {plan} from '../skills/srtw/scripts/plan.mjs'
+import {repo,groupExternal} from '../skills/srtw/scripts/sources.mjs'
+import {inspectDocument} from '../skills/srtw/scripts/evidence.mjs'
+import {finish,compareReports} from '../skills/srtw/scripts/engine.mjs'
+import {review,template,smallestCover} from '../skills/srtw/scripts/verdict.mjs'
 const sha='0123456789abcdef0123456789abcdef01234567'
 function make(needs=['读取=decoding','写出=encoding','!本地=offline'],opt={}){
   const p=plan({literal:'转码',mechanisms:['audio codec'],needs,...opt})

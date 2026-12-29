@@ -18,7 +18,7 @@ export function normalize(input){
   return validate(o)
 }
 function header(s,p) {
-  return {version:VERSION,format:'prior-art.v1',generatedAt:new Date().toISOString(),authSource:s.authSource||'anonymous',plan:p,outbound:outbound(p),...s.audit()}
+  return {version:VERSION,format:'srtw.v1',generatedAt:new Date().toISOString(),authSource:s.authSource||'anonymous',plan:p,outbound:outbound(p),...s.audit()}
 }
 export function finish(p,rawItems,docs,extra,record,more={},now=Date.now()){
   const repos=rank(rawItems,p,docs,extra,now)
@@ -69,7 +69,7 @@ export async function engine(input,opts={}){
   const v=normalize(input)
   if(v.mode==='deanchor'){
     const f=reframe(v)
-    return {version:VERSION,format:'prior-art.v1',generatedAt:new Date().toISOString(),framingOnly:true,...f,authSource:'none',
+    return {version:VERSION,format:'srtw.v1',generatedAt:new Date().toISOString(),framingOnly:true,...f,authSource:'none',
       outbound:[],requests:[],ledger:[],cost:{requests:0,budget:0,bytes:0,elapsedMs:0},decision:{state:'REFRAME',title:'先拆掉可以改变的假设',why:f.goal,next:f.experiment}}
   }
   const p=plan(v)

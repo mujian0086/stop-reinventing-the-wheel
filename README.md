@@ -36,18 +36,19 @@ cd stop-reinventing-the-wheel
 
 ### 1. AI Coding Agents (Recommended)
 
-Copy the entire [`skills/prior-art-radar/`](skills/prior-art-radar/) folder into your agent’s skills directory. Keep its name and include `scripts/` and `references/`.
+Copy the entire [`skills/srtw/`](skills/srtw/) folder into your agent’s skills directory. Keep its name and include `scripts/` and `references/`.
 
 | Agent | Default install path | Explicit invocation |
 | --- | --- | --- |
-| Codex | `~/.codex/skills/prior-art-radar/` | `$prior-art-radar` |
-| Claude Code | `~/.claude/skills/prior-art-radar/` | `/prior-art-radar` |
+| Codex | `~/.codex/skills/srtw/` | `$srtw` |
+| Claude Code | `~/.claude/skills/srtw/` | `/srtw` |
+| Antigravity | `~/.gemini/config/skills/srtw/` | `srtw` |
 
 You can also ask “Run SRTW before building an offline editor. Preview public search terms first.” Automatic skill selection depends on your agent.
 
-- **MCP Server**: stdio command `node bin/prior-art.mjs mcp`
-  - Server name: `prior-art-radar`
-  - Tools: `prior_art_deanchor` (reframe goal), `prior_art_plan` (offline query preview), `prior_art_retrieve` (multi-source search), `prior_art_expand_terms` (term expansion), `prior_art_unwrap` (dependency & source-line trace)
+- **MCP Server**: stdio command `node bin/srtw.mjs mcp`
+  - Server name: `srtw`
+  - Tools: `srtw_deanchor` (reframe goal), `srtw_plan` (offline query preview), `srtw_retrieve` (multi-source search), `srtw_expand_terms` (term expansion), `srtw_unwrap` (dependency & source-line trace)
 
 ### 2. CLI (`srtw`)
 
@@ -55,14 +56,14 @@ For the short command, optionally run `npm install --global .` from the cloned r
 
 ```bash
 # Reframe a goal locally (zero network requests)
-node bin/prior-art.mjs deanchor "Electron desktop whiteboard with multi-agent cards"
+node bin/srtw.mjs deanchor "Electron desktop whiteboard with multi-agent cards"
 
 # Preview outbound queries first, then run
-node bin/prior-art.mjs scout --brief examples/microscopy.json --dry-run
-node bin/prior-art.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
+node bin/srtw.mjs scout --brief examples/microscopy.json --dry-run
+node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
 
 # Trace dependencies and pinned source lines for a single repo
-node bin/prior-art.mjs unwrap JaneliaSciComp/chunkmirage --deep
+node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep
 ```
 
 ### 3. Demo & Offline Preview (Optional)
@@ -71,10 +72,10 @@ The repo also includes a local browser workbench and an offline HTML case, mainl
 
 ```bash
 # Generate the offline example report (zero network)
-node bin/prior-art.mjs demo --html demo.html
+node bin/srtw.mjs demo --html demo.html
 
 # Or launch the local demo workbench (loopback only, EN / 中文 toggle)
-node bin/prior-art.mjs desk --open
+node bin/srtw.mjs desk --open
 ```
 
 You can also open [`examples/microscopy.html`](examples/microscopy.html) directly in a browser.
@@ -98,8 +99,8 @@ All 101 automated tests pass. A single public search pass can still miss repos�
 <summary>Command aliases & local checks</summary>
 
 - **GitHub repository**: `stop-reinventing-the-wheel`
-- **CLI**: `srtw` (also `srw`, `prior-art`, `stop-reinventing-the-wheel`)
-- **Skill / MCP**: `prior-art-radar`
+- **CLI**: `srtw` (also `stop-reinventing-the-wheel`)
+- **Skill / MCP**: `srtw`
 - **Checks**: `node --test` (101 tests) · `node bench/replay.mjs` (offline replay) · `node bench/run-eval.mjs` (live eval, optional `--auth`)
 
 </details>

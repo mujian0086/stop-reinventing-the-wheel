@@ -36,18 +36,19 @@ cd stop-reinventing-the-wheel
 
 ### 1. 接进 AI 编程助手（推荐）
 
-把 [`skills/prior-art-radar/`](skills/prior-art-radar/) 整个目录复制到对应的技能目录，保留原名和其中的 `scripts/`、`references/`。
+把 [`skills/srtw/`](skills/srtw/) 整个目录复制到对应的技能目录，保留原名和其中的 `scripts/`、`references/`。
 
 | 助手 | 默认安装路径 | 显式调用 |
 | --- | --- | --- |
-| Codex | `~/.codex/skills/prior-art-radar/` | `$prior-art-radar` |
-| Claude Code | `~/.claude/skills/prior-art-radar/` | `/prior-art-radar` |
+| Codex | `~/.codex/skills/srtw/` | `$srtw` |
+| Claude Code | `~/.claude/skills/srtw/` | `/srtw` |
+| Antigravity | `~/.gemini/config/skills/srtw/` | `srtw` |
 
 也可以直接说「用 SRTW 先查轮子，我想做离线编辑器。先预览准备公开的搜索词。」能否自动选中技能取决于助手。
 
-- **MCP 服务**：配置 stdio 启动命令 `node bin/prior-art.mjs mcp`
-  - 服务名：`prior-art-radar`
-  - 提供工具：`prior_art_deanchor`（拆解需求）、`prior_art_plan`（离线预览查询词）、`prior_art_retrieve`（多源检索）、`prior_art_expand_terms`（扩展术语）、`prior_art_unwrap`（拆解单仓依赖与源码行）
+- **MCP 服务**：配置 stdio 启动命令 `node bin/srtw.mjs mcp`
+  - 服务名：`srtw`
+  - 提供工具：`srtw_deanchor`（拆解需求）、`srtw_plan`（离线预览查询词）、`srtw_retrieve`（多源检索）、`srtw_expand_terms`（扩展术语）、`srtw_unwrap`（拆解单仓依赖与源码行）
 
 ### 2. 命令行（`srtw`）
 
@@ -55,14 +56,14 @@ cd stop-reinventing-the-wheel
 
 ```bash
 # 本地拆解需求（不联网）
-node bin/prior-art.mjs deanchor "Electron 桌面白板和多智能体卡片"
+node bin/srtw.mjs deanchor "Electron 桌面白板和多智能体卡片"
 
 # 先预览外发词和来源（不联网），确认后再查
-node bin/prior-art.mjs scout --brief examples/microscopy.json --dry-run
-node bin/prior-art.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
+node bin/srtw.mjs scout --brief examples/microscopy.json --dry-run
+node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
 
 # 拆解单个仓库的依赖链并定位源码行
-node bin/prior-art.mjs unwrap JaneliaSciComp/chunkmirage --deep
+node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep
 ```
 
 ### 3. 演示与离线预览（可选）
@@ -71,10 +72,10 @@ node bin/prior-art.mjs unwrap JaneliaSciComp/chunkmirage --deep
 
 ```bash
 # 全程离线生成一份示例报告
-node bin/prior-art.mjs demo --html demo.html
+node bin/srtw.mjs demo --html demo.html
 
 # 或者启动本机演示工作台（仅回环访问，支持中英文切换）
-node bin/prior-art.mjs desk --open
+node bin/srtw.mjs desk --open
 ```
 
 也可以直接打开仓库里已生成的 [`examples/microscopy.html`](examples/microscopy.html)。
@@ -98,8 +99,8 @@ node bin/prior-art.mjs desk --open
 <summary>命令别名与本地自检</summary>
 
 - **仓库名**：`stop-reinventing-the-wheel`
-- **CLI 命令** `srtw`，兼容 `srw`、`prior-art` 和 `stop-reinventing-the-wheel`
-- **Skill / MCP**：`prior-art-radar`
+- **CLI 命令**：`srtw`（兼容 `stop-reinventing-the-wheel`）
+- **Skill / MCP**：`srtw`
 - **自检命令**：`node --test`（101 项测试） · `node bench/replay.mjs`（离线回放） · `node bench/run-eval.mjs`（公开评测，可选 `--auth`）
 
 </details>

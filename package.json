@@ -7,16 +7,14 @@
     "node": ">=20.11"
   },
   "bin": {
-    "srtw": "./bin/prior-art.mjs",
-    "prior-art": "./bin/prior-art.mjs",
-    "srw": "./bin/prior-art.mjs",
-    "stop-reinventing-the-wheel": "./bin/prior-art.mjs"
+    "srtw": "./bin/srtw.mjs",
+    "stop-reinventing-the-wheel": "./bin/srtw.mjs"
   },
   "scripts": {
     "test": "node --test",
     "bench": "node bench/replay.mjs",
     "eval": "node bench/run-eval.mjs",
-    "start": "node bin/prior-art.mjs desk --open"
+    "start": "node bin/srtw.mjs desk --open"
   },
   "dependencies": {},
   "files": [
@@ -26,12 +24,13 @@
     "bench",
     "docs",
     "test",
-    "Open Prior-Art Radar.cmd",
+    "Open SRTW.cmd",
     "README.md",
     "README.zh-CN.md",
     "LICENSE"
   ],
   "keywords": [
+    "srtw",
     "prior-art",
     "prior-art-search",
     "stop-reinventing-the-wheel",

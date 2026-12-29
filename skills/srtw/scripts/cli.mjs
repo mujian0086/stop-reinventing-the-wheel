@@ -6,8 +6,8 @@ import {VERSION,clean,invariant} from './common.mjs'
 import {engine,compareReports} from './engine.mjs'
 import {review,template} from './verdict.mjs'
 import {renderMarkdown,renderHtml,renderCompact} from './render.mjs'
-export const HELP='Prior-Art Radar '+VERSION+" (Stop Reinventing the Wheel)\nCLI: srtw | prior-art | srw | stop-reinventing-the-wheel\n\n  srtw desk                           本机工作台，在浏览器里规划、查找、比较\n  srtw deanchor 「目标」                本地拆解方案，查看相邻路线和最小实验\n  srtw plan \"中文或英文需求\"     预览检索词和外发范围，不联网\n  srtw retrieve \"public idea\"   从公开概念查询并给出扩展词\n  srtw scout \"公开需求\" -m \"public terms\" --need \"目标=term|alias\"\n  srtw expand \"public terms\"     查候选术语及来源\n  srtw unwrap owner/repo [更多]       核查清单、README、npm/PyPI/crates 依赖、源码行与议题\n  srtw demo --html demo.html          内置实例，全程离线\n  srtw review report.json notes.json        按实际验收记录复核，离线\n  srtw compare a.json b.json                比较同一需求的快照，离线\n  srtw render report.json --html report.html        离线重绘\n  srtw mcp                            stdio 服务 (prior-art-radar)\n\n  --private   仅外发显式 -m、-a、-c、仓库名和相应公开路径，不发原句\n  --auth      显式启用本机 GITHUB_TOKEN / GH_TOKEN / gh CLI 令牌（仅发往 api.github.com，默认匿名）\n  --sources github,hn,arxiv,crossref,wiki,npm,pypi   限源，可加 crates\n  --brief brief.json 或 --brief -   读取需求 JSON，本身不能指定输出路径\n  -m --mechanism · -a --adjacent · -c --contradiction · --anchor owner/repo\n  --need 条件名=phrase|alias   可重复，前缀 ! 表示组合里每一项都得通过。--avoid 需排查词  --license SPDX 许可清单\n  --lang Rust  --min-stars 0    GitHub 限定。--path 相对路径 仅供单仓 unwrap\n  --zoom-out 引入一个相邻领域检索词 · --compact 生成精简交接\n  --include-literal 主动发原句 · --dry-run 只规划 · --deep 允许一次锚定扩展与踩坑/源码追踪\n  --searches 4  --reads 3  --budget 16  --deadline 28000  --timeout 8500 （时间为毫秒）\n  --no-hop 不读候选文档和扩展 · --no-issues 不查议题 · --no-awesome 不读目录\n  --json  --out report.json  --html report.html  --template notes.json  --replace\n\n  默认匿名联网，公开查询。私密内容不要直接粘贴到命令行；传入本地文件，预览后再查。\n"
-export const fail=e=>{console.error('Prior-Art Radar · '+clean(e?.message||e,300));process.exitCode=1}
+export const HELP='SRTW '+VERSION+" (Stop Reinventing the Wheel)\nCLI: srtw | stop-reinventing-the-wheel\n\n  srtw desk                           本机工作台，在浏览器里规划、查找、比较\n  srtw deanchor 「目标」                本地拆解方案，查看相邻路线和最小实验\n  srtw plan \"中文或英文需求\"     预览检索词和外发范围，不联网\n  srtw retrieve \"public idea\"   从公开概念查询并给出扩展词\n  srtw scout \"公开需求\" -m \"public terms\" --need \"目标=term|alias\"\n  srtw expand \"public terms\"     查候选术语及来源\n  srtw unwrap owner/repo [更多]       核查清单、README、npm/PyPI/crates 依赖、源码行与议题\n  srtw demo --html demo.html          内置实例，全程离线\n  srtw review report.json notes.json        按实际验收记录复核，离线\n  srtw compare a.json b.json                比较同一需求的快照，离线\n  srtw render report.json --html report.html        离线重绘\n  srtw mcp                            stdio 服务 (srtw)\n\n  --private   仅外发显式 -m、-a、-c、仓库名和相应公开路径，不发原句\n  --auth      显式启用本机 GITHUB_TOKEN / GH_TOKEN / gh CLI 令牌（仅发往 api.github.com，默认匿名）\n  --sources github,hn,arxiv,crossref,wiki,npm,pypi   限源，可加 crates\n  --brief brief.json 或 --brief -   读取需求 JSON，本身不能指定输出路径\n  -m --mechanism · -a --adjacent · -c --contradiction · --anchor owner/repo\n  --need 条件名=phrase|alias   可重复，前缀 ! 表示组合里每一项都得通过。--avoid 需排查词  --license SPDX 许可清单\n  --lang Rust  --min-stars 0    GitHub 限定。--path 相对路径 仅供单仓 unwrap\n  --zoom-out 引入一个相邻领域检索词 · --compact 生成精简交接\n  --include-literal 主动发原句 · --dry-run 只规划 · --deep 允许一次锚定扩展与踩坑/源码追踪\n  --searches 4  --reads 3  --budget 16  --deadline 28000  --timeout 8500 （时间为毫秒）\n  --no-hop 不读候选文档和扩展 · --no-issues 不查议题 · --no-awesome 不读目录\n  --json  --out report.json  --html report.html  --template notes.json  --replace\n\n  默认匿名联网，公开查询。私密内容不要直接粘贴到命令行；传入本地文件，预览后再查。\n"
+export const fail=e=>{console.error('SRTW · '+clean(e?.message||e,300));process.exitCode=1}
 const fields={ '-m':'mechanisms','--mechanism':'mechanisms','-a':'adjacents','--adjacent':'adjacents','-c':'contradictions','--contradiction':'contradictions','--need':'needs','--avoid':'avoid','--anchor':'anchors','--path':'paths','--license':'licenses'}
 const single={'--sources':'sources','--literal':'literal','-l':'literal','--lang':'lang','--min-stars':'minStars','--reads':'reads','--budget':'budget','--searches':'searches','--deadline':'deadline','--timeout':'timeout','--intent':'intent'}
 const flags={'--deep':'deep','--zoom-out':'zoomOut','--no-hop':'noHop','--no-issues':'noIssues','--no-awesome':'noAwesome','--private':'private','--include-literal':'includeLiteral','--dry-run':'dryRun','--auth':'auth'}
@@ -78,7 +78,7 @@ function output(path,text,replace){
 export async function main(argv){
   const {cmd,input,rest,io}=parseArgs(argv)
   if(cmd==='help')return console.log(HELP)
-  if(cmd==='version')return console.log('Prior-Art Radar '+VERSION)
+  if(cmd==='version')return console.log('SRTW '+VERSION)
   if(cmd==='mcp')return (await import('./mcp-server.mjs')).startMcpServer()
   if(cmd==='desk')return (await import('./desk.mjs')).startDesk({open:io?.open})
   const paths=[io.out,io.template,io.html].filter(Boolean).map(f=>safeDestination(f,io.replace).toLowerCase())
@@ -90,7 +90,7 @@ export async function main(argv){
   else if(cmd==='demo')data=readJson(fileURLToPath(new URL('../references/demo.json',import.meta.url)))
   else if(cmd==='render'){
     data=readJson(rest[0])
-    invariant(['prior-art.v1','outframe.v4'].includes(data?.format),'只接受 Prior-Art Radar / Outframe v4 报告')
+    invariant(['srtw.v1','prior-art.v1','outframe.v4'].includes(data?.format),'只接受 SRTW 报告格式')
   }else data=await engine(input)
   if(io.template){invariant(data.shortlist,'此操作没有候选核验表');output(io.template,JSON.stringify(template(data),null,2)+'\n',io.replace)}
   if(io.html)output(io.html,renderHtml(data),io.replace)

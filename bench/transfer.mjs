@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {hash} from '../skills/prior-art-radar/scripts/common.mjs'
-import {engine} from '../skills/prior-art-radar/scripts/engine.mjs'
+import {hash} from '../skills/srtw/scripts/common.mjs'
+import {engine} from '../skills/srtw/scripts/engine.mjs'
 if(!process.argv[2])throw Error('请指定本地 holdout 证据目录。没有原始归档可运行 node bench/replay.mjs。')
 const dir=resolve(process.argv[2])
 const read=name=>readFileSync(join(dir,name))

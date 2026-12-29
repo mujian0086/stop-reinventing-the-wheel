@@ -7,20 +7,20 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { evaluateCaseOutcome } from '../bench/run-eval.mjs'
-import { startDesk } from '../skills/prior-art-radar/scripts/desk.mjs'
-import { engine } from '../skills/prior-art-radar/scripts/engine.mjs'
-import { pypiLink } from '../skills/prior-art-radar/scripts/inspect.mjs'
-import { handleJsonRpcMessage } from '../skills/prior-art-radar/scripts/mcp-server.mjs'
-import { Session } from '../skills/prior-art-radar/scripts/net.mjs'
-import { renderCompact, renderHtml, renderMarkdown } from '../skills/prior-art-radar/scripts/render.mjs'
-import { assemble, extractSmallProjectGems } from '../skills/prior-art-radar/scripts/verdict.mjs'
+import { startDesk } from '../skills/srtw/scripts/desk.mjs'
+import { engine } from '../skills/srtw/scripts/engine.mjs'
+import { pypiLink } from '../skills/srtw/scripts/inspect.mjs'
+import { handleJsonRpcMessage } from '../skills/srtw/scripts/mcp-server.mjs'
+import { Session } from '../skills/srtw/scripts/net.mjs'
+import { renderCompact, renderHtml, renderMarkdown } from '../skills/srtw/scripts/render.mjs'
+import { assemble, extractSmallProjectGems } from '../skills/srtw/scripts/verdict.mjs'
 
-const cli = fileURLToPath(new URL('../bin/prior-art.mjs', import.meta.url))
+const cli = fileURLToPath(new URL('../bin/srtw.mjs', import.meta.url))
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), { status, headers })
 
 test('fix #2: CLI rejects brief JSON auth:true and preview/dry-run never reads GITHUB_TOKEN', async () => {
   const base = realpathSync(tmpdir())
-  const dir = mkdtempSync(join(base, 'srw-auth-'))
+  const dir = mkdtempSync(join(base, 'srtw-auth-'))
   try {
     const briefPath = join(dir, 'auth-brief.json')
     writeFileSync(briefPath, JSON.stringify({ literal: 'chunked arrays', mechanisms: ['chunked arrays'], auth: true }))
@@ -45,7 +45,7 @@ test('fix #2: CLI rejects brief JSON auth:true and preview/dry-run never reads G
     }
   } finally {
     const actual = realpathSync(dir)
-    if (dirname(actual) === base && /^srw-auth-/.test(basename(actual))) rmSync(actual, { recursive: true, maxRetries: 2 })
+    if (dirname(actual) === base && /^srtw-auth-/.test(basename(actual))) rmSync(actual, { recursive: true, maxRetries: 2 })
   }
 })
 
@@ -54,7 +54,7 @@ test('fix #2: MCP rejects auth:true and desk rejects input.auth:true', async (t)
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
-    params: { name: 'prior_art_retrieve', arguments: { query: 'chunked arrays', auth: true } },
+    params: { name: 'srtw_retrieve', arguments: { query: 'chunked arrays', auth: true } },
   })
   assert.equal(mcpRes.result.isError, true)
   assert.match(mcpRes.result.content[0].text, /auth/)
@@ -63,7 +63,7 @@ test('fix #2: MCP rejects auth:true and desk rejects input.auth:true', async (t)
     jsonrpc: '2.0',
     id: 2,
     method: 'tools/call',
-    params: { name: 'prior_art_unwrap', arguments: { repos: ['org/repo'], auth: true } },
+    params: { name: 'srtw_unwrap', arguments: { repos: ['org/repo'], auth: true } },
   })
   assert.equal(mcpUnwrap.result.isError, true)
 
@@ -71,7 +71,7 @@ test('fix #2: MCP rejects auth:true and desk rejects input.auth:true', async (t)
   t.after(() => d.close())
   const resp = await fetch(d.url + 'api', {
     method: 'POST',
-    headers: { origin: d.origin, 'x-prior-art': 'workspace', 'content-type': 'application/json' },
+    headers: { origin: d.origin, 'x-srtw': 'workspace', 'content-type': 'application/json' },
     body: JSON.stringify({ action: 'plan', input: { mode: 'scout', literal: 'chunked arrays', auth: true } }),
   })
   assert.equal(resp.status, 400)
@@ -179,7 +179,7 @@ test('fix #6: pypiLink prioritizes Source/Repository over Documentation and skip
 test('polish: HTML includes PyPI/crates toggles and renders smallProjectGems + postmortems safely', () => {
   const fake = {
     version: '1.0.0',
-    format: 'prior-art.v1',
+    format: 'srtw.v1',
     plan: { literal: 'test', mechanisms: ['chunked arrays'], adjacents: [], contradictions: [], warnings: [], needs: [] },
     decision: { state: 'VERIFY', title: 'Check', why: 'Test', next: 'Run' },
     needs: [],
@@ -547,7 +547,7 @@ test('reader.js bidirectional EN/ZH toggle preserves all form settings, invalida
     },
   })
 
-  const readerSrc = readFileSync(new URL('../skills/prior-art-radar/scripts/reader.js', import.meta.url), 'utf8')
+  const readerSrc = readFileSync(new URL('../skills/srtw/scripts/reader.js', import.meta.url), 'utf8')
   vm.runInContext(readerSrc, ctx, { filename: 'reader.js' })
 
   const flush = () => new Promise((resolve) => setTimeout(resolve, 25))
