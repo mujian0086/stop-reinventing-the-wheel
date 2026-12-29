@@ -1,0 +1,22 @@
+{
+  "literal": "云端三维显微数据只读一小块，不拉全量",
+  "mechanisms": [
+    "chunked arrays",
+    "array storage"
+  ],
+  "adjacents": [
+    "volume rendering"
+  ],
+  "contradictions": [
+    "random access vs compression"
+  ],
+  "needs": [
+    "多维分块=chunked arrays|chunk|chunks|chunked|multidimensional",
+    "对象存储=S3|GCS|object storage",
+    "按切片只读选区=slice|slices|subvolume|on demand|region of interest|ROI|partial read"
+  ],
+  "sources": [
+    "github"
+  ],
+  "deep": true
+}

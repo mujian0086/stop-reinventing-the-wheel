@@ -1,0 +1,60 @@
+{
+  "name": "stop-reinventing-the-wheel",
+  "version": "1.0.0",
+  "description": "Find existing solutions before you build. Multi-source prior-art search for AI coding agents — discover overlooked low-star gems, trace npm/PyPI/crates.io dependencies, and inspect pinned source lines.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "bin": {
+    "prior-art": "./bin/prior-art.mjs",
+    "srw": "./bin/prior-art.mjs",
+    "stop-reinventing-the-wheel": "./bin/prior-art.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "bench": "node bench/replay.mjs",
+    "eval": "node bench/run-eval.mjs",
+    "start": "node bin/prior-art.mjs desk --open"
+  },
+  "dependencies": {},
+  "files": [
+    "bin",
+    "skills",
+    "examples",
+    "bench",
+    "docs",
+    "test",
+    "Open Prior-Art Radar.cmd",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "prior-art",
+    "prior-art-search",
+    "stop-reinventing-the-wheel",
+    "search-before-build",
+    "find-existing-solutions",
+    "research-first",
+    "build-vs-buy",
+    "mcp-server",
+    "agent-skill",
+    "claude-code",
+    "codex",
+    "coding-agent",
+    "low-star-gems",
+    "open-source-discovery",
+    "github-search",
+    "arxiv",
+    "crossref",
+    "hacker-news",
+    "cli",
+    "zero-dependency"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mujian0086/stop-reinventing-the-wheel.git"
+  }
+}

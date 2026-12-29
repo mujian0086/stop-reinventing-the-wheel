@@ -1,0 +1,83 @@
+[
+  {
+    "id": "C",
+    "quadrant": "Q1",
+    "mode": "scout",
+    "literal": "没网时两人各改一份文档，重连自动合并",
+    "mechanisms": ["crdt editor", "conflict resolution"],
+    "adjacents": ["replicated data"],
+    "contradictions": ["offline editing vs consistency"],
+    "gold": ["automerge/automerge", "loro-dev/loro", "yjs/yjs"]
+  },
+  {
+    "id": "V",
+    "quadrant": "Q1",
+    "mode": "scout",
+    "literal": "手写笔轻重能画出粗细并导出矢量线",
+    "mechanisms": ["pressure stroke", "stroke outline"],
+    "adjacents": ["calligraphy brush"],
+    "contradictions": ["line fidelity vs point count"],
+    "gold": ["steveruizok/perfect-freehand", "mbparks/Inkwell"]
+  },
+  {
+    "id": "D",
+    "quadrant": "Q1",
+    "mode": "scout",
+    "literal": "云端三维显微数据只读一小块，不拉全量",
+    "mechanisms": ["chunked arrays", "array storage"],
+    "adjacents": ["volume rendering"],
+    "contradictions": ["random access vs compression"],
+    "gold": ["zarr-developers/zarr-python", "google/tensorstore", "JaneliaSciComp/chunkmirage"]
+  },
+  {
+    "id": "E",
+    "quadrant": "Q1",
+    "mode": "scout",
+    "literal": "背单词忘了就提前复习，记住的晚点再来",
+    "mechanisms": ["spaced repetition", "review scheduling"],
+    "adjacents": ["forgetting curve"],
+    "contradictions": ["retention vs workload"],
+    "gold": ["open-spaced-repetition/py-fsrs", "open-spaced-repetition/fsrs4anki", "alankan886/SuperMemo2"]
+  },
+  {
+    "id": "B",
+    "quadrant": "Q1",
+    "mode": "scout",
+    "literal": "异地备份只传变动块，还要能还原昨天",
+    "mechanisms": ["incremental backup", "data deduplication"],
+    "adjacents": ["content addressing"],
+    "contradictions": ["retention vs bandwidth"],
+    "gold": ["restic/restic", "borgbackup/borg", "kopia/kopia"]
+  },
+  {
+    "id": "ZH1",
+    "quadrant": "Q2",
+    "mode": "retrieve",
+    "literal": "我想做一个能无限放大不卡顿的古地图标注浏览器",
+    "gold": ["openseadragon/openseadragon", "emigre/openseadragon-annotations", "davemorrissey/subsampling-scale-image-view"]
+  },
+  {
+    "id": "TRAP1",
+    "quadrant": "Q3",
+    "mode": "scout",
+    "literal": "meta search",
+    "mechanisms": ["meta search"],
+    "negativeTitleRegex": "facebook|meta ads|marketing api"
+  },
+  {
+    "id": "PRIV1",
+    "quadrant": "Q4",
+    "mode": "scout",
+    "literal": "chunked arrays",
+    "mechanisms": ["chunked arrays"],
+    "sources": ["github"],
+    "expectOnlySource": "github"
+  },
+  {
+    "id": "BOUND1",
+    "quadrant": "Q4",
+    "mode": "boundary",
+    "literal": "只凭文件名恢复任意丢失的原文",
+    "expectState": "INFEASIBLE"
+  }
+]

@@ -1,0 +1,8 @@
+out/
+node_modules/
+*.tmp
+*.local.json
+*.log
+*.zip
+*.tgz
+.DS_Store
