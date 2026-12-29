@@ -108,3 +108,31 @@ test('case aliases share one seed and badges do not count as relations',async()=
   const a=relations('## Related projects\n[![ci](https://img.shields.io/badge/build-green)](https://github.com/demo/ci)\n[original](https://github.com/demo/root)','demo/tool','https://github.com/demo/tool/blob/HEAD/README.md','R1')
   assert.deepEqual(a.map(t=>t.title),['demo/root'])
 })
+
+test('standalone Show HN survives a full discussion list and tracks overlapping requests',async()=>{
+  const story=id=>({objectID:String(id),title:(id===5?'Show HN: ':'')+'Sound tool '+id,url:'https://sound.example/'+id})
+  const input={literal:'Sound tools',mechanisms:['field recording'],sources:['hn'],showHN:true}
+  const fixture=ids=>({clock:new Map(),transport:async url=>{
+    const tag=new URL(url).searchParams.get('tags')
+    return Response.json({hits:(tag==='show_hn'?ids:[1,2,3,4,5,6]).map(story)})
+  }})
+  const r=await engine(input,fixture([7,8,9]))
+  assert.equal(r.hn.length,9)
+  assert.equal(r.discovery,undefined)
+  const [ordinary,show]=renderMarkdown(r).split('## Show HN\n')
+  assert.ok(show)
+  for(const id of [1,2,3,4])assert.ok(ordinary.includes(story(id).url))
+  for(const id of [7,8,9]){
+    assert.ok(show.includes(story(id).url))
+    assert.ok(show.includes('https://news.ycombinator.com/item?id='+id))
+    assert.ok(!ordinary.includes(story(id).url))
+  }
+  assert.ok(!show.includes(story(5).url)) // Title alone is not provenance.
+  const overlap=await engine(input,fixture([2,6,9]))
+  assert.equal(overlap.hn.length,7)
+  const md=renderMarkdown(overlap)
+  assert.ok(md.split('## Show HN\n')[1].includes(story(6).url))
+  assert.equal(md.split(story(2).url).length,2)
+  const legacy=await engine({...input,showHN:false},fixture([]))
+  assert.doesNotMatch(renderMarkdown(legacy),/^## Show HN$/m)
+})

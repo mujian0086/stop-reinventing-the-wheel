@@ -32,6 +32,14 @@ function frameText(f,en){
     ...f.protectedNeeds.length?[(en?'Protected constraints: ':'固定条件　')+md(f.protectedNeeds.join(' / '))]:[],
     ...f.suggestedQueries.length?[(en?'Suggested terms: ':'可补查　')+md(f.suggestedQueries.join(' / '))]:[],md(f.note),'']
 }
+function hnGroups(r){
+  const ids=new Set((r.queryPlan||[]).filter(x=>x.phase==='show'&&x.request).map(x=>x.request))
+  const posts=r.hn||[]
+  return {
+    ordinary:posts.filter(h=>!ids.has(h.request)).slice(0,4),
+    show:posts.filter(h=>ids.has(h.request)||h.alsoSeen?.some(x=>ids.has(x.request)))
+  }
+}
 function discoveryLines(r,en,compact=false){
   const d=r.discovery, out=[], opted=!!r.plan?.discover
   const entry=t=>'- '+link(t.title,t.url)+' · '+md([t.source,t.request,t.posted,t.relation,t.object,t.challenger?'↗':null,t.stars!=null?t.stars+'★':null].filter(Boolean).join(' / '))+
@@ -43,8 +51,7 @@ function discoveryLines(r,en,compact=false){
   const external=d?.external||r.external||[]
   if(external.length)out.push(en?'### Imported leads · local':'### 外部导入 · 本地',...(compact?external.slice(0,2):external).map(entry))
   if(compact&&!d&&r.plan?.showHN){
-    const ids=new Set(r.queryPlan?.filter(x=>x.phase==='show').map(x=>x.request))
-    const posts=(r.hn||[]).filter(h=>ids.has(h.request)||h.alsoSeen?.some(x=>ids.has(x.request)))
+    const posts=hnGroups(r).show
     if(posts.length)out.push('Show HN',...posts.slice(0,2).map(h=>entry({...h,discussion:h.hnUrl})))
   }
   if(compact&&d?.community?.length){
@@ -189,12 +196,16 @@ export function renderMarkdown(r){
   if(r.postmortems?.length)lines.push(en?'## HN Critiques & Postmortems':'## HN 踩坑与复盘','',...r.postmortems.slice(0,5).map(q=>'- '+link(q.title,q.hnUrl)+' · '+q.points+' pts / '+q.comments+(en?' comments':' 评论')),'')
   const groups=en?[['Packages',r.registries],['Papers',r.works],['Discussions',r.hn],['Wikipedia',r.wiki?.articles],['Upstream Leads',r.routes]]:[['包',r.registries],['论文',r.works],['讨论',r.hn],['百科',r.wiki?.articles],['上游线索',r.routes]]
   for(const [title,group] of groups){
-    if(group===r.hn&&(r.plan?.discover||r.plan?.showHN)&&r.discovery?.community?.length){
+    if(group===r.hn&&r.plan?.discover&&r.discovery?.community?.length){
       lines.push('## '+title,'',...r.discovery.community.map(t=>'- '+link(t.title,t.url)+(t.discussion!==t.url?' · '+link(en?'discussion':'讨论',t.discussion):'')),'')
       continue
     }
     if(group===r.hn&&r.plan?.showHN&&group?.length){
-      lines.push('## '+title,'',...group.slice(0,4).map(t=>'- '+link(t.title,t.url||t.hnUrl)+' · '+link(en?'discussion':'讨论',t.hnUrl)),'')
+      const {ordinary,show}=hnGroups(r)
+      const row=t=>'- '+link(t.title,t.url||t.hnUrl)+(t.url&&t.url!==t.hnUrl?' · '+link(en?'discussion':'讨论',t.hnUrl):'')
+      const additional=show.filter(t=>!ordinary.includes(t)).slice(0,4)
+      if(ordinary.length)lines.push('## '+title,'',...ordinary.map(t=>row(t)+(show.includes(t)?' · Show HN':'')),'')
+      if(additional.length)lines.push('## Show HN','',...additional.map(row),'')
       continue
     }
     if(group?.length)lines.push('## '+title,'',...group.slice(0,4).map(q=>'- '+link(q.title||q.name||q.slug,q.hnUrl||q.url)+(q.repoSlug?' → '+md(q.repoSlug):'')),'')
