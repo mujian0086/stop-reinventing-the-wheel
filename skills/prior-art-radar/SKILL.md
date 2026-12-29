@@ -1,10 +1,10 @@
 ---
 name: prior-art-radar
-description: Stop reinventing the wheel. Multi-source prior-art search for AI coding agents — reframe over-specified ideas, discover overlooked low-star gems, trace npm/PyPI/crates.io dependencies, inspect pinned source lines, and run falsifiable verification checks before building.
+description: Use SRTW (Stop Reinventing the Wheel) when asked to search before building, find reusable tools, or 先查轮子. Reframe the goal, search across sources, discover small projects, trace npm/PyPI/crates.io dependencies to pinned source lines, and suggest a verification test.
 license: MIT
 ---
 
-# Prior-Art Radar (`stop-reinventing-the-wheel`)
+# SRTW — Prior-Art Radar
 
 Use Node.js 20.11 or later. Zero external dependencies. Resolve `scripts/cli.mjs` relative to this skill. Do not install or run code discovered in results.
 

@@ -1,4 +1,6 @@
-# Stop Reinventing the Wheel（`prior-art-radar`）
+# Stop Reinventing the Wheel（SRTW）
+
+**动手前，先用 SRTW 查轮子。** 找到可复用的项目，直接核对实现它的源码。
 
 [English](README.md) · [完整测试记录](docs/RESULTS.md)
 
@@ -34,14 +36,22 @@ cd stop-reinventing-the-wheel
 
 ### 1. 接进 AI 编程助手（推荐）
 
-日常主要交给 AI 在开工前自动跑：
+把 [`skills/prior-art-radar/`](skills/prior-art-radar/) 整个目录复制到对应的技能目录，保留原名和其中的 `scripts/`、`references/`。
 
-- **Agent Skill**：直接使用 [`skills/prior-art-radar/SKILL.md`](skills/prior-art-radar/SKILL.md)
+| 助手 | 默认安装路径 | 显式调用 |
+| --- | --- | --- |
+| Codex | `~/.codex/skills/prior-art-radar/` | `$prior-art-radar` |
+| Claude Code | `~/.claude/skills/prior-art-radar/` | `/prior-art-radar` |
+
+也可以直接说「用 SRTW 先查轮子，我想做离线编辑器。先预览准备公开的搜索词。」能否自动选中技能取决于助手。
+
 - **MCP 服务**：配置 stdio 启动命令 `node bin/prior-art.mjs mcp`
   - 服务名：`prior-art-radar`
   - 提供工具：`prior_art_deanchor`（拆解需求）、`prior_art_plan`（离线预览查询词）、`prior_art_retrieve`（多源检索）、`prior_art_expand_terms`（扩展术语）、`prior_art_unwrap`（拆解单仓依赖与源码行）
 
-### 2. 命令行直接跑（`prior-art` / `srw`）
+### 2. 命令行（`srtw`）
+
+想用短命令，可在克隆的仓库根目录执行 `npm install --global .`，再用 `srtw demo --compact` 离线试跑。下面的示例直接使用 Node，无需安装。
 
 ```bash
 # 本地拆解需求（不联网）
@@ -88,7 +98,7 @@ node bin/prior-art.mjs desk --open
 <summary>命令别名与本地自检</summary>
 
 - **仓库名**：`stop-reinventing-the-wheel`
-- **CLI 命令**：`prior-art`（简写 `srw` / `stop-reinventing-the-wheel`）
+- **CLI 命令** `srtw`，兼容 `srw`、`prior-art` 和 `stop-reinventing-the-wheel`
 - **Skill / MCP**：`prior-art-radar`
 - **自检命令**：`node --test`（101 项测试） · `node bench/replay.mjs`（离线回放） · `node bench/run-eval.mjs`（公开评测，可选 `--auth`）
 

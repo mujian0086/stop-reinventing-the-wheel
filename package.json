@@ -7,6 +7,7 @@
     "node": ">=20.11"
   },
   "bin": {
+    "srtw": "./bin/prior-art.mjs",
     "prior-art": "./bin/prior-art.mjs",
     "srw": "./bin/prior-art.mjs",
     "stop-reinventing-the-wheel": "./bin/prior-art.mjs"

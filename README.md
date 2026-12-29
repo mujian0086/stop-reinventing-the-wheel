@@ -1,4 +1,6 @@
-# Stop Reinventing the Wheel (`prior-art-radar`)
+# Stop Reinventing the Wheel (SRTW)
+
+**Run SRTW before building.** Find reusable projects and check the source lines behind their claims.
 
 [中文说明](README.zh-CN.md) · [Full test results](docs/RESULTS.md)
 
@@ -34,14 +36,22 @@ cd stop-reinventing-the-wheel
 
 ### 1. AI Coding Agents (Recommended)
 
-Intended primarily for your AI agent to run automatically before starting a new build:
+Copy the entire [`skills/prior-art-radar/`](skills/prior-art-radar/) folder into your agent’s skills directory. Keep its name and include `scripts/` and `references/`.
 
-- **Agent Skill**: [`skills/prior-art-radar/SKILL.md`](skills/prior-art-radar/SKILL.md)
+| Agent | Default install path | Explicit invocation |
+| --- | --- | --- |
+| Codex | `~/.codex/skills/prior-art-radar/` | `$prior-art-radar` |
+| Claude Code | `~/.claude/skills/prior-art-radar/` | `/prior-art-radar` |
+
+You can also ask “Run SRTW before building an offline editor. Preview public search terms first.” Automatic skill selection depends on your agent.
+
 - **MCP Server**: stdio command `node bin/prior-art.mjs mcp`
   - Server name: `prior-art-radar`
   - Tools: `prior_art_deanchor` (reframe goal), `prior_art_plan` (offline query preview), `prior_art_retrieve` (multi-source search), `prior_art_expand_terms` (term expansion), `prior_art_unwrap` (dependency & source-line trace)
 
-### 2. CLI (`prior-art` / `srw`)
+### 2. CLI (`srtw`)
+
+For the short command, optionally run `npm install --global .` from the cloned repo, then try `srtw demo --compact` offline. The examples below use Node directly and need no installation.
 
 ```bash
 # Reframe a goal locally (zero network requests)
@@ -88,7 +98,7 @@ All 101 automated tests pass. A single public search pass can still miss repos�
 <summary>Command aliases & local checks</summary>
 
 - **GitHub repository**: `stop-reinventing-the-wheel`
-- **CLI commands**: `prior-art` (aliases: `srw`, `stop-reinventing-the-wheel`)
+- **CLI**: `srtw` (also `srw`, `prior-art`, `stop-reinventing-the-wheel`)
 - **Skill / MCP**: `prior-art-radar`
 - **Checks**: `node --test` (101 tests) · `node bench/replay.mjs` (offline replay) · `node bench/run-eval.mjs` (live eval, optional `--auth`)
 
