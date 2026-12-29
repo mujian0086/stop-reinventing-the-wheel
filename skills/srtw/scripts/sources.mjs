@@ -75,38 +75,36 @@ const HN_CRITIQUE_RE=/\b(postmortem|post-mortem|why we|stopped using|moved away|
 const HN_LAUNCH_RE=/^(show hn|launch hn|tell hn:\s*introducing)\b/i
 
 export async function cross(s,p){
-  const requests=schedule(p).filter(x=>x.source!=='github')
+  const jobs=schedule(p)
+  const fallback=jobs.find(x=>x.phase==='fallback'),postmortem=jobs.find(x=>x.phase==='postmortem')
+  const requests=jobs.filter(x=>x.source!=='github'&&!x.condition)
   const entries=await Promise.all(requests.map(async ({id,source,phase,query:q})=>{
     const [base,parse,limit]=descriptors(source,q)
     const url=phase==='show'?base.replace('tags=story','tags=show_hn'):base
     const r=await s.get(source,url,phase,parse,{planId:id,text:source==='arxiv',more:a=>a.length>=limit})
     let items=(r.data||[]).slice(0,limit)
-    let reqId=r.request?.id
-    // arXiv broad AND fallback when exact-phrase returns 0 entries.
-    if(source==='arxiv'&&r.ok&&!items.length&&!p.noHop&&s.remaining>0&&!s.stopped.has('arxiv')){
-      const terms=q.split(/\s+/).filter(t=>t.length>=2).map(t=>'all:'+t).join('+AND+')
-      if(terms){
-        const fallbackUrl='https://export.arxiv.org/api/query?search_query='+terms+'&start=0&max_results=4&sortBy=relevance'
-        const fb=await s.get('arxiv',fallbackUrl,'fallback',feed,{text:true,more:a=>a.length>=4})
-        if(fb.ok&&fb.data?.length){items=fb.data.slice(0,4);reqId=fb.request.id}
-      }
+    let reqId=r.request?.id,actualQuery=q
+    if(source==='arxiv'&&fallback&&r.ok&&!items.length&&s.remaining>0&&!s.stopped.has('arxiv')){
+      const terms=enc(fallback.query).replaceAll('%20','+')
+      const fallbackUrl='https://export.arxiv.org/api/query?search_query='+terms+'&start=0&max_results=4&sortBy=relevance'
+      const fb=await s.get('arxiv',fallbackUrl,fallback.phase,feed,{planId:fallback.id,text:true,more:a=>a.length>=4})
+      if(fb.ok&&fb.data?.length){items=fb.data.slice(0,4);reqId=fb.request.id;actualQuery=fallback.query}
     }
-    return [source,items.map(item=>({...item,source,request:reqId,query:q}))]
+    return [source,items.map(item=>({...item,source,request:reqId,query:actualQuery}))]
   }))
   const data={}
   for(const [source,items] of entries)(data[source]??=[]).push(...items)
   // Bounded HN critique/postmortem pass in --deep mode.
-  if(p.mode!=='unwrap'&&!p.noHop&&p.deep&&s.allowed.has('hn')&&s.remaining>0&&!s.stopped.has('hn')&&p.crossSourceQueries?.[0]){
-    const q=p.crossSourceQueries[0]
-    const pmQ='('+q+') (postmortem OR "why we" OR "stopped using" OR "moved away" OR "switched from" OR pitfalls)'
+  if(postmortem&&s.remaining>0&&!s.stopped.has('hn')){
+    const pmQ=postmortem.query
     const pmUrl='https://hn.algolia.com/api/v1/search?query='+enc(pmQ)+'&tags=story&hitsPerPage=8'
     const pm=await s.get('hn',pmUrl,'postmortem',t=>rows(JSON.parse(t).hits).filter(h=>h?.title&&/^\d+$/.test(h.objectID)).map(h=>{
       const hnUrl='https://news.ycombinator.com/item?id='+h.objectID
       return {hnUrl,title:clean(h.title),url:safeLink(h.url)||hnUrl,repoSlug:slugFromUrl(h.url),points:num(h.points),comments:num(h.num_comments),createdAt:iso(h.created_at)}
-    }),{more:a=>a.length>=8})
+    }),{planId:postmortem.id,more:a=>a.length>=8})
     if(pm.ok&&pm.data?.length){
       data.postmortems=pm.data.filter(h=>!HN_LAUNCH_RE.test(h.title)&&HN_CRITIQUE_RE.test(h.title)).slice(0,5)
-        .map(item=>({...item,source:'hn',request:pm.request.id,query:q}))
+        .map(item=>({...item,source:'hn',request:pm.request.id,query:pmQ}))
     }
   }
   return groupExternal(data)

@@ -99,9 +99,11 @@ export function relations(text,slug,url,request){
     if(/^#{1,6}\s/.test(line))section=relation(line)||''
     const kind=relation(line)||section
     if(!kind)continue
-    for(const m of line.matchAll(/https:\/\/[^\s<>"')\]]+/g)){
+    // Drop linked images and badge markup, including the enclosing link.
+    const prose=line.replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)|<a\b[^>]*>\s*<img\b[^>]*>\s*<\/a>|<img\b[^>]*>/gi,' ')
+    for(const m of prose.matchAll(/https:\/\/[^\s<>"')\]]+/g)){
       const target=safeLink(m[0].replace(/[.,;]+$/,''))
-      if(!target||target.includes('?')||lower(slugFromUrl(target))===lower(slug))continue
+      if(!target||/\.(?:svg|png|gif|webp|jpe?g)$|^https:\/\/(?:[^/]+\.)?shields\.io\//i.test(target)||target.includes('?')||lower(slugFromUrl(target))===lower(slug))continue
       const rel=entity(slugFromUrl(target)||new URL(target).hostname,target,'relation','readme',request,{
         from:slug,relation:kind,proof:url+'?plain=1#L'+(i+1),level:'lead'})
       if(rel)out.push(rel)
@@ -112,6 +114,9 @@ export function relations(text,slug,url,request){
   return uniq(out,r=>r.id).slice(0,6)
 }
 
+export function imported(p){
+  return uniq((p.external||[]).map(x=>entity(x.title,x.url,'external',x.origin,undefined,{level:'lead'})).filter(Boolean),x=>x.source+':'+x.id)
+}
 export function discover(p,extra,repos=[],seeds=[]){
   const q=terms(p), {links,products}=community(extra.hn||[],p)
   const papers=(extra.works||[]).filter(x=>!/^((supplemental|supplementary) |peer review|figure \d|table \d)/i.test(x.title))
@@ -120,10 +125,10 @@ export function discover(p,extra,repos=[],seeds=[]){
     .filter(x=>x?.matches.length).sort((a,b)=>b.matches.length-a.matches.length)
   const lists=(extra.wiki?.articles||[]).filter(x=>/^(comparison|list|category) /i.test(x.title))
     .map(x=>entity(x.title,x.url,'directory','wiki',x.request,{level:'lead'})).filter(Boolean)
-  const external=(p.external||[]).map(x=>entity(x.title,x.url,'external',x.origin,undefined,{level:'lead'})).filter(Boolean)
+  const external=imported(p)
   const related=seeds.flatMap(seed=>seed.relations||[])
-  const entries=[repos[0],products[0],papers[0],related[0],external[0],repos[1],lists.find(t=>overlap(words(t.title),q).length>=2),
-    ...products,...repos,...related,...external,...papers.slice(1,2)].filter(Boolean)
+  const entries=[repos[0],products[0],papers[0],related[0],repos[1],lists.find(t=>overlap(words(t.title),q).length>=2),
+    ...products,...repos,...related,...papers.slice(1,2)].filter(Boolean)
   const items=uniq(entries,x=>x.id).slice(0,5).map(t=>{
     const story=links.find(x=>x.id===t.id)
     return story&&!t.discussion?{...t,discussion:story.discussion,origins:story.origins}:t
@@ -153,7 +158,7 @@ export function phrases(p,extra,repos){
   for(const a of extra.wiki?.articles||[])collect(a.title,a.snippet,'wiki',a.url,a.request)
   for(const a of extra.works||[])collect(a.title,a.summary,a.source,a.url,a.request)
   for(const a of extra.hn||[])collect(a.title,'','hn',a.hnUrl,a.request)
-  for(const a of repos.filter(r=>r.eligible||p.anchors.includes(r.fullName)).slice(0,5)){
+  for(const a of repos.filter(r=>r.eligible||p.anchors?.some(t=>lower(t)===lower(r.fullName))).slice(0,5)){
     for(const topic of a.topics||[])collect(topic,'','topic',a.url,a.hits?.[0]?.request||a.request)
   }
   offers.sort((a,b)=>b.score-a.score)

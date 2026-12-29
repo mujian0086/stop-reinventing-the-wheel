@@ -4,8 +4,6 @@
 
 [English](README.md) · [完整测试记录](docs/RESULTS.md)
 
-**[发现模式候选版](docs/DISCOVERY.md)** 把产品原址、讨论、论文和低星仓库放在一起复查。在本分支目录运行 `node bin/srtw.mjs scout --private -m "music discovery" -a "music recommendation" --sources hn,wiki --discover --show-hn --no-hop --budget 3 --dry-run`，先查看三个公开请求，确认后去掉 `--dry-run` 才会联网。用 `--object` 标出要处理的对象，`--action` 标出动作，两者只参与本地排序。下一轮需另选公开词、重新预览。
-
 ## 遇到了什么情况
 
 做上一个项目时，我和 AI 一起搜了好久、做了好几轮调研，反复确认“市面上应该没有同类项目”，才决定自己从头写。结果快做成型时，偶然刷到好几个已经做得挺不错的开源项目。

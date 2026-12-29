@@ -2,7 +2,7 @@ import {VERSION,uniq,lower,invariant} from './common.mjs'
 import {reframe} from './frame.mjs'
 import {traceCode} from './trace.mjs'
 import {has,norm} from './language.mjs'
-import {discover,phrases,repositoryOrder} from './discovery.mjs'
+import {discover,phrases,repositoryOrder,imported} from './discovery.mjs'
 import {validate,plan,outbound,schedule,queryStatus} from './plan.mjs'
 import {Session,resolveGithubToken} from './net.mjs'
 import {searchGithub,meta,cross,groupExternal} from './sources.mjs'
@@ -40,7 +40,8 @@ export function finish(p,rawItems,docs,extra,record,more={},now=Date.now()){
   const output={...record,...extra,plan:p,repos,...assemble(p,repos,extra,record.ledger),
     autonomousExpansion:vocabulary(p,repos,extra),routes:routes(p,repos,extra,docs),
     painPoints:[],round:null,...more}
-  output.discovery=discover(p,extra,repositoryOrder(repos,p))
+  if(p.discover)output.discovery=discover(p,extra,repositoryOrder(repos,p))
+  else if(p.external?.length)output.external=imported(p)
   output.phrases=output.autonomousExpansion.phrases
   output.reviewTemplate=template(output)
   return output
@@ -98,7 +99,9 @@ export async function engine(input,opts={}){
       if(v.deep&&!v.noHop&&!info.error&&s.remaining>=3)info.trace=await traceCode(s,info,p)
       results.push(info)
     }
-    return {...header(s,p),results,hn:extra.hn,discovery:discover(p,extra,[],results),phrases:phrases(p,extra,results)}
+    const discovery=discover(p,extra,[],results)
+    if(!p.discover)discovery.items=[]
+    return {...header(s,p),results,hn:extra.hn,discovery,phrases:phrases(p,extra,results)}
   }
   const [rawItems,extra]=await Promise.all([gather(s,p),cross(s,p)])
   if(v.mode==='expand'){

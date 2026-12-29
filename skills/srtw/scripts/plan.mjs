@@ -165,6 +165,16 @@ export function schedule(p){
   }
   if(p.showHN)add('hn',p.mechanisms[0],'show','show')
   if(p.wikiLists)add('wiki','intitle:Comparison '+(adj||p.mechanisms[0]),'comparison','directory')
+  // Conditional public searches share the same disclosure and audit path.
+  if(!p.private&&!p.discover&&!p.noHop&&p.mode!=='unwrap'){
+    const arxiv=jobs.find(j=>j.source==='arxiv')
+    const broad=arxiv?.query.split(/\s+/).filter(t=>t.length>=2).map(t=>'all:'+t).join(' AND ')
+    if(broad)jobs.push({id:'Q'+(jobs.length+1),source:'arxiv',query:broad,phase:'fallback',
+      kind:'conditional',condition:'if '+arxiv.id+' succeeds with zero papers and budget remains'})
+    if(p.deep&&enabled('hn')&&q[0])jobs.push({id:'Q'+(jobs.length+1),source:'hn',phase:'postmortem',
+      query:'('+q[0]+') (postmortem OR "why we" OR "stopped using" OR "moved away" OR "switched from" OR pitfalls)',
+      kind:'conditional',condition:'deep search after initial calls if HN and budget remain available'})
+  }
   return jobs
 }
 export function queryStatus(p,audit,preview=false){
@@ -173,7 +183,7 @@ export function queryStatus(p,audit,preview=false){
     const r=audit.requests.find(x=>x.planId===job.id)
     const skip=audit.refusals.find(x=>x.planId===job.id)
     return {...job,status:preview?'planned':!r?'skipped':!r.ok?'failed':!r.rows?'empty':r.truncated?'cut':'ok',
-      request:r?.id,rows:r?.rows,reason:r?.error||skip?.error}
+      request:r?.id,rows:r?.rows,reason:r?.error||skip?.error||(!preview&&!r&&job.condition?'condition not met or source unavailable':undefined)}
   })
   if(!p.boundary&&p.mode!=='unwrap')for(const term of p.adjacents){
     if(!planned.some(j=>j.query===term||j.source==='github'&&j.phase==='adjacent'&&j.query.startsWith(term+' ')))
@@ -185,9 +195,10 @@ export function outbound(p){
   if(p.boundary)return []
   const jobs=schedule(p),preview=[]
   for(const source of p.sources){
-    const terms=jobs.filter(j=>j.source===source).map(j=>j.query)
+    const terms=jobs.filter(j=>j.source===source&&!j.condition).map(j=>j.query)
+    const conditional=jobs.filter(j=>j.source===source&&j.condition)
     const follow=source==='github'?'同源仓库名、README、清单路径或议题':source==='pypi'?(!p.private&&!p.noHop?'公开 Python 依赖名（仅拆仓/深查时）':'无'):source==='npm'&&p.mode==='unwrap'&&!p.private?'公开依赖名':'无'
-    preview.push({source,terms,follow})
+    preview.push({source,terms,follow,...(conditional.length?{conditional}:{})})
   }
   return preview
 }
