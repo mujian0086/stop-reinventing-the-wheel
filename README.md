@@ -4,6 +4,8 @@
 
 [中文说明](README.zh-CN.md) · [Full test results](docs/RESULTS.md)
 
+**Discovery preview** · [Try the candidate](docs/DISCOVERY.md). Inspect products, discussions, papers and overlooked repositories together. Preview the public terms with `node bin/srtw.mjs scout --private -m "music discovery" -a "music recommendation" --sources hn,wiki --discover --show-hn --no-hop --budget 3 --dry-run` from this checkout. Remove `--dry-run` only after reviewing the destinations. The preview makes zero requests.
+
 ## The Problem
 
 On my previous project, my AI and I spent round after round researching and kept concluding that nothing similar existed—so we started building from scratch. Once it was nearly working, I stumbled across several solid open-source projects doing the same thing.

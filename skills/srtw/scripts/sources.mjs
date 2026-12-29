@@ -1,5 +1,5 @@
 import {clean,lower,uniq,invariant,num,iso,github,isSlug,slugFromUrl,safeLink} from './common.mjs'
-import {githubQuery,outbound} from './plan.mjs'
+import {githubQuery,schedule} from './plan.mjs'
 import {norm} from './language.mjs'
 const enc=encodeURIComponent
 const rows=(x)=>{invariant(Array.isArray(x),'shape');return x}
@@ -21,17 +21,17 @@ export async function searchGithub(s,track,p) {
     const a=JSON.parse(t)
     invariant(rows(a.items).every(x=>isSlug(x?.full_name)&&!x.private),'bad repository list')
     return a
-  },{rows:a=>a.items.length,total:a=>a.total_count})
+  },{planId:track.planId,rows:a=>a.items.length,total:a=>a.total_count})
   if(!r.ok)return []
   return r.data.items.slice(0,12).map((x,i)=>repo(x,{...track,rank:i+1,request:r.request.id,queryUrl:url}))
 }
-export async function meta(s,slug,track='anchor'){
+export async function meta(s,slug,track='anchor',planId){
   invariant(isSlug(slug),'invalid slug')
   const result=await s.get('github','https://api.github.com/repos/'+slug,track,x=>{
     const item=repo(JSON.parse(x))
     invariant(lower(item.fullName)===lower(slug),'repository mismatch')
     return item
-  })
+  },{planId})
   return result.ok?{...result.data,track,rank:1,query:slug,request:result.request.id}:null
 }
 function untag(text){
@@ -75,10 +75,11 @@ const HN_CRITIQUE_RE=/\b(postmortem|post-mortem|why we|stopped using|moved away|
 const HN_LAUNCH_RE=/^(show hn|launch hn|tell hn:\s*introducing)\b/i
 
 export async function cross(s,p){
-  const requests=outbound(p).filter(x=>x.source!=='github'&&x.terms[0])
-  const entries=await Promise.all(requests.map(async ({source,terms:[q]})=>{
-    const [url,parse,limit]=descriptors(source,q)
-    const r=await s.get(source,url,'search',parse,{text:source==='arxiv',more:a=>a.length>=limit})
+  const requests=schedule(p).filter(x=>x.source!=='github')
+  const entries=await Promise.all(requests.map(async ({id,source,phase,query:q})=>{
+    const [base,parse,limit]=descriptors(source,q)
+    const url=phase==='show'?base.replace('tags=story','tags=show_hn'):base
+    const r=await s.get(source,url,phase,parse,{planId:id,text:source==='arxiv',more:a=>a.length>=limit})
     let items=(r.data||[]).slice(0,limit)
     let reqId=r.request?.id
     // arXiv broad AND fallback when exact-phrase returns 0 entries.
@@ -92,9 +93,10 @@ export async function cross(s,p){
     }
     return [source,items.map(item=>({...item,source,request:reqId,query:q}))]
   }))
-  const data=Object.fromEntries(entries)
+  const data={}
+  for(const [source,items] of entries)(data[source]??=[]).push(...items)
   // Bounded HN critique/postmortem pass in --deep mode.
-  if(!p.noHop&&p.deep&&s.allowed.has('hn')&&s.remaining>0&&!s.stopped.has('hn')&&p.crossSourceQueries?.[0]){
+  if(p.mode!=='unwrap'&&!p.noHop&&p.deep&&s.allowed.has('hn')&&s.remaining>0&&!s.stopped.has('hn')&&p.crossSourceQueries?.[0]){
     const q=p.crossSourceQueries[0]
     const pmQ='('+q+') (postmortem OR "why we" OR "stopped using" OR "moved away" OR "switched from" OR pitfalls)'
     const pmUrl='https://hn.algolia.com/api/v1/search?query='+enc(pmQ)+'&tags=story&hitsPerPage=8'
@@ -110,7 +112,13 @@ export async function cross(s,p){
   return groupExternal(data)
 }
 export function groupExternal(d={}){
-  const hn=uniq(d.hn??[],a=>a.hnUrl)
+  const posts=new Map()
+  for(const h of d.hn||[]){
+    const prior=posts.get(h.hnUrl)
+    if(prior)prior.alsoSeen.push({query:h.query,request:h.request})
+    else posts.set(h.hnUrl,{...h,alsoSeen:[]})
+  }
+  const hn=[...posts.values()]
   const hnSeen=new Set(hn.map(h=>h.hnUrl))
   const postmortems=uniq(d.postmortems??[],a=>a.hnUrl).filter(pm=>!hnSeen.has(pm.hnUrl))
   const registries=uniq([...(d.npm??[]),...(d.crates??[])],a=>lower(a.registry+':'+a.name))

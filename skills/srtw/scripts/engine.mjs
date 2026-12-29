@@ -2,7 +2,8 @@ import {VERSION,uniq,lower,invariant} from './common.mjs'
 import {reframe} from './frame.mjs'
 import {traceCode} from './trace.mjs'
 import {has,norm} from './language.mjs'
-import {validate,plan,outbound} from './plan.mjs'
+import {discover,phrases,repositoryOrder} from './discovery.mjs'
+import {validate,plan,outbound,schedule,queryStatus} from './plan.mjs'
 import {Session,resolveGithubToken} from './net.mjs'
 import {searchGithub,meta,cross,groupExternal} from './sources.mjs'
 import {readme,inspect,issues,npmLink,pypiLink,crateLink} from './inspect.mjs'
@@ -12,13 +13,14 @@ import {vocabulary,routes,delta} from './explore.mjs'
 
 export function normalize(input){
   const o={...input}
-  if(o.mode==='unwrap'&&o.sources===undefined)o.sources=['github','npm','pypi','crates']
+  if(o.mode==='unwrap'&&o.sources===undefined)o.sources=['github','npm','pypi','crates',...(o.showHN?['hn']:[])]
   if(o.mode==='expand'){o.noIssues=true;o.noHop=true;o.searches=1;o.reads=0}
   if(o.mode==='plan')o.dryRun=true
   return validate(o)
 }
 function header(s,p) {
-  return {version:VERSION,format:'srtw.v1',generatedAt:new Date().toISOString(),authSource:s.authSource||'anonymous',plan:p,outbound:outbound(p),...s.audit()}
+  const audit=s.audit()
+  return {version:VERSION,format:'srtw.v1',generatedAt:new Date().toISOString(),authSource:s.authSource||'anonymous',plan:p,outbound:outbound(p),queryPlan:queryStatus(p,audit,!s.records.length&&!s.refusals.length),...audit}
 }
 export function finish(p,rawItems,docs,extra,record,more={},now=Date.now()){
   const repos=rank(rawItems,p,docs,extra,now)
@@ -38,17 +40,20 @@ export function finish(p,rawItems,docs,extra,record,more={},now=Date.now()){
   const output={...record,...extra,plan:p,repos,...assemble(p,repos,extra,record.ledger),
     autonomousExpansion:vocabulary(p,repos,extra),routes:routes(p,repos,extra,docs),
     painPoints:[],round:null,...more}
+  output.discovery=discover(p,extra,repositoryOrder(repos,p))
+  output.phrases=output.autonomousExpansion.phrases
   output.reviewTemplate=template(output)
   return output
 }
 async function gather(s,p){
   const hits=[]
   if(!s.allowed.has('github'))return hits
+  const ids=schedule(p).filter(x=>x.source==='github').map(x=>x.id)
   for(const name of p.anchors){
-    const m=await meta(s,name)
+    const m=await meta(s,name,'anchor',ids.shift())
     if(m)hits.push(m)
   }
-  for(const track of p.tracks)hits.push(...await searchGithub(s,track,p))
+  for(const track of p.tracks)hits.push(...await searchGithub(s,{...track,planId:ids.shift()},p))
   return hits
 }
 async function gatherDocs(s,p,rows,existing,amount){
@@ -86,16 +91,19 @@ export async function engine(input,opts={}){
   const s=new Session({sources:v.sources,budget:v.budget,timeout:v.timeout,deadline:v.deadline,signal:opts.signal,transport:opts.transport,clock:opts.clock,githubToken:auth.token,authSource:auth.source})
   if(v.mode==='unwrap'){
     const results=[]
+    const ids=schedule(p).filter(x=>x.source==='github').map(x=>x.id)
+    const extra=p.showHN?await cross(s,p):groupExternal()
     for(const name of v.anchors){
-      const info=await inspect(s,name,v)
+      const info=await inspect(s,name,v,ids.shift())
       if(v.deep&&!v.noHop&&!info.error&&s.remaining>=3)info.trace=await traceCode(s,info,p)
       results.push(info)
     }
-    return {...header(s,p),results}
+    return {...header(s,p),results,hn:extra.hn,discovery:discover(p,extra,[],results),phrases:phrases(p,extra,results)}
   }
   const [rawItems,extra]=await Promise.all([gather(s,p),cross(s,p)])
   if(v.mode==='expand'){
-    const terms=vocabulary(p,rank(rawItems,p,[],extra),extra)
+    const ranked=rank(rawItems,p,[],extra)
+    const terms=vocabulary(p,ranked,extra)
     return {...header(s,p),...terms,query:p.literal}
   }
   const initial=rank(rawItems,p,[],extra)
@@ -104,7 +112,7 @@ export async function engine(input,opts={}){
   const aug=vocabulary(p,first,extra)
   let round=null
   const followed=[]
-  if(!p.noHop&&s.allowed.has('github')&&v.deep&&!p.private){
+  if(!p.noHop&&s.allowed.has('github')&&v.deep&&!p.private&&!p.discover){
     const proposed=aug.terms[0]
     const slots=v.searches-p.tracks.length
     const start=s.records.length
@@ -142,7 +150,7 @@ export async function engine(input,opts={}){
     const target=readingList(ranked,1)[0]
     if(target){
       const tr=await traceCode(s,target,p)
-      if(!p.private&&tr.manifest?.dependencyEntries?.length){
+      if(!p.private&&!p.discover&&tr.manifest?.dependencyEntries?.length){
         const linkedRepos=[]
         for(const dep of tr.manifest.dependencyEntries){
           if(linkedRepos.length>=3||s.remaining<2)break

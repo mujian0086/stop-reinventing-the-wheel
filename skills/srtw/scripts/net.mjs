@@ -79,10 +79,10 @@ export class Session {
   get remaining(){return this.budget-this.records.length}
   ledger(){return [...this.rows.values()].map(r=>({...r,status:r.rateLimited?'限流':r.failed&&r.ok?'部分失败':count(r)}))}
   audit(){return {requests:this.records,refusals:this.refusals,ledger:this.ledger(),cost:{requests:this.records.length,budget:this.budget,bytes:this.records.reduce((n,x)=>n+(x.bytes||0),0),elapsedMs:Math.round(performance.now()-this.started)}}}
-  skip(source,phase,error) {
+  skip(source,phase,error,planId) {
     const row=this.rows.get(source)
     if(row){row.skipped++;note(row,phase+' · '+error)}
-    if(this.refusals.length<100)this.refusals.push({source,phase,error})
+    if(this.refusals.length<100)this.refusals.push({source,phase,error,planId})
     return {ok:false,skipped:true,error,data:null}
   }
   get(source,raw,phase,parser=x=>JSON.parse(x),options={}){
@@ -98,7 +98,7 @@ export class Session {
   }
   async _send(source,url,phase,parse,options,bucket){
     const row=this.rows.get(source)
-    const skip=e=>this.skip(source,phase,e)
+    const skip=e=>this.skip(source,phase,e,options.planId)
     if(this.stopped.has(bucket))return skip('此接口已停用')
     if(this.signal?.aborted)throw Error('已取消')
     if(this.remaining<=0)return skip('总请求预算用尽')
@@ -110,7 +110,7 @@ export class Session {
     if(ms<200)return skip('到达时间上限')
     if(this.remaining<=0)return skip('总请求预算用尽')
     const started=performance.now()
-    const r={id:'R'+(this.records.length+1),source,bucket,phase,url,status:0,ok:false,waitMs:Math.round(wait),rows:null,bytes:0,truncated:false}
+    const r={id:'R'+(this.records.length+1),source,bucket,phase,url,planId:options.planId,status:0,ok:false,waitMs:Math.round(wait),rows:null,bytes:0,truncated:false}
     this.records.push(r);row.calls++
     let stage='transport'
     try{

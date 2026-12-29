@@ -1,4 +1,5 @@
 import {clean,lower,uniq,invariant,hash,isSlug,pathOk,num,github,slugFromUrl,iso} from './common.mjs'
+import {relations} from './discovery.mjs'
 import {meta} from './sources.mjs'
 const base=slug=>'https://api.github.com/repos/'+slug
 export async function readme(s,slug) {
@@ -130,14 +131,15 @@ export async function crateLink(s,name) {
   })
   return r.data?.slug?{name,ecosystem:'cargo',slug:r.data.slug,request:r.request.id,kind:'registry-link'}:null
 }
-export async function inspect(s,slug,v){
-  const r=await meta(s,slug,'inspect')
+export async function inspect(s,slug,v,planId){
+  const r=await meta(s,slug,'inspect',planId)
   const baseInfo={fullName:slug,url:github(slug),painPoints:[],poweredBySlugs:[],coreDeps:[],manifests:[],claims:[],errors:[],files:[],dependencies:[],linked:[]}
   if(!r)return {...baseInfo,status:'unavailable',error:'仓库不可读取，不能据此推断实现'}
   const info={...baseInfo,...r}
   const d=await readme(s,slug)
   if(d.ok){
     info.readme={url:d.url,path:d.path,request:d.request,digest:d.digest,blob:d.blob,clipped:d.clipped}
+    info.relations=relations(d.text,slug,d.url,d.request)
     info.readmeSummary=clean(d.text.split(/\r?\n/).find(x=>x.trim().length>36&&!/^\s*[<!#\[]/.test(x))??'',240)
     info.claims=claims(d.text,slug).filter(x=>x.kind!=='link').slice(0,12)
   }else info.errors.push('README · '+d.error)

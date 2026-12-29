@@ -8,6 +8,8 @@
   },
   "bin": {
     "srtw": "./bin/srtw.mjs",
+    "srw": "./bin/srtw.mjs",
+    "prior-art": "./bin/srtw.mjs",
     "stop-reinventing-the-wheel": "./bin/srtw.mjs"
   },
   "scripts": {

@@ -1,0 +1,149 @@
+{
+  "note": "Public identifiers and reduced historical observations. Development checks only. No user history, hidden labels or adoption claims. Never read by production.",
+  "cases": [
+    {
+      "type": "paper",
+      "name": "OntoAct",
+      "url": "https://arxiv.org/abs/2610.21983v2",
+      "check": "Retain a matching research lead even when there is no repository. Read the paper before inferring coverage."
+    },
+    {
+      "type": "community",
+      "name": "Maity",
+      "url": "https://news.ycombinator.com/item?id=50759243",
+      "position": 9,
+      "check": "Recover the product destination and retain discussion provenance."
+    },
+    {
+      "type": "community",
+      "name": "Fava Trails",
+      "url": "https://news.ycombinator.com/item?id=47197011",
+      "position": 4,
+      "check": "Retain alongside other leads without duplicate GitHub votes."
+    },
+    {
+      "type": "repository",
+      "name": "chunkmirage",
+      "url": "https://github.com/JaneliaSciComp/chunkmirage",
+      "observedStars": 9,
+      "check": "Preserve a matching research implementation in the reading list."
+    },
+    {
+      "type": "manual-followup",
+      "name": "Automerge",
+      "seed": "automerge/automerge-classic",
+      "target": "automerge/automerge",
+      "check": "Record the migration separately from first-pass recall."
+    },
+    {
+      "type": "manual-followup",
+      "name": "Yjs",
+      "seed": "y-crdt/y-crdt",
+      "target": "yjs/yjs",
+      "check": "Do not count a related project as a direct hit."
+    },
+    {
+      "type": "miss",
+      "name": "Hanatane",
+      "check": "Independent external search. Keep out of native counts."
+    },
+    {
+      "type": "miss",
+      "name": "Penko Vox",
+      "check": "No native record and insufficient provenance. Keep unresolved."
+    }
+  ],
+  "fixture": {
+    "description": "Reduced community snapshot. Preserve two distinct launch links in four. Original positions 2 and 7.",
+    "mustKeep": [
+      46307890,
+      50439622
+    ],
+    "hn": [
+      {
+        "title": "The lie of music discovery algorithms",
+        "url": "https://www.zeynepevecen.dev/writing/music",
+        "hnUrl": "https://news.ycombinator.com/item?id=41107396",
+        "query": "music discovery algorithms",
+        "createdAt": "2024-07-30T09:18:58.000Z"
+      },
+      {
+        "title": "Show HN: Solance – Discover Music Through Friends",
+        "url": "https://www.solance.app/",
+        "hnUrl": "https://news.ycombinator.com/item?id=46307890",
+        "query": "music discovery algorithms",
+        "createdAt": "2025-12-18T01:21:25.000Z"
+      },
+      {
+        "title": "How to break free of Spotify's algorithm",
+        "url": "https://www.technologyreview.com/2024/08/16/1096276/spotify-algorithms-music-discovery-ux/",
+        "hnUrl": "https://news.ycombinator.com/item?id=41272454",
+        "query": "music discovery algorithms",
+        "createdAt": "2024-08-17T06:35:08.000Z"
+      },
+      {
+        "title": "How to break free of Spotify's algorithm",
+        "url": "https://www.technologyreview.com/2024/08/16/1096276/spotify-algorithms-music-discovery-ux/",
+        "hnUrl": "https://news.ycombinator.com/item?id=41767107",
+        "query": "music discovery algorithms",
+        "createdAt": "2024-10-07T15:40:29.000Z"
+      },
+      {
+        "title": "By delivering what people want, has Spotify killed the joy of music discovery?",
+        "url": "https://www.technologyreview.com/2024/08/16/1096276/spotify-algorithms-music-discovery-ux/",
+        "hnUrl": "https://news.ycombinator.com/item?id=41346786",
+        "query": "music discovery algorithms",
+        "createdAt": "2024-08-25T12:20:44.000Z"
+      },
+      {
+        "title": "In 2018, I want to find new music without using algorithms",
+        "url": "https://www.theverge.com/2018/1/2/16840940/spotify-algorithm-music-discovery-mix-cds-resolution",
+        "hnUrl": "https://news.ycombinator.com/item?id=16059996",
+        "query": "music discovery algorithms",
+        "createdAt": "2018-01-03T10:51:20.000Z"
+      },
+      {
+        "title": "Show HN: Deep Cuts – music discovery via credits instead of algorithms",
+        "url": "https://www.digdeepcuts.com/",
+        "hnUrl": "https://news.ycombinator.com/item?id=50439622",
+        "query": "music discovery algorithms",
+        "createdAt": "2026-11-10T12:50:09.000Z"
+      },
+      {
+        "title": "I Created an Algorithm for Social Music Discovery",
+        "url": "https://liamalexander.substack.com/p/how-i-created-an-algorithm-for-social",
+        "hnUrl": "https://news.ycombinator.com/item?id=39476737",
+        "query": "music discovery algorithms",
+        "createdAt": "2024-02-23T03:50:32.000Z"
+      },
+      {
+        "title": "Show HN: Vibes – Discover music through human stories, not algorithms",
+        "url": "https://sharevibes.app/",
+        "hnUrl": "https://news.ycombinator.com/item?id=44502476",
+        "query": "music discovery algorithms",
+        "createdAt": "2025-07-08T18:04:24.000Z"
+      },
+      {
+        "title": "Ask HN: How do you discover music?",
+        "url": "https://news.ycombinator.com/item?id=32835559",
+        "hnUrl": "https://news.ycombinator.com/item?id=32835559",
+        "query": "music discovery algorithms",
+        "createdAt": "2022-09-14T11:11:09.000Z"
+      },
+      {
+        "title": "BlackTape – open-source music discovery built on MusicBrainz and Discogs",
+        "url": "https://news.ycombinator.com/item?id=47226140",
+        "hnUrl": "https://news.ycombinator.com/item?id=47226140",
+        "query": "music discovery algorithms",
+        "createdAt": "2026-03-03T00:11:40.000Z"
+      },
+      {
+        "title": "Tired of the Algorithm? Best Websites for Film and Music Discovery",
+        "url": "https://artdots.co/blog/tired-of-the-algorithm-best-websites-for-film-and-music-discovery",
+        "hnUrl": "https://news.ycombinator.com/item?id=46756571",
+        "query": "music discovery algorithms",
+        "createdAt": "2026-01-25T18:20:50.000Z"
+      }
+    ]
+  }
+}

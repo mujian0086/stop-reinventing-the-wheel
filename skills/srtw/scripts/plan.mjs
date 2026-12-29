@@ -1,13 +1,13 @@
-import {clean,lower,invariant,filterSecrets,uniq,isSlug,validateSources,publicQuery,cjk,stringList,int,hash,pathOk} from './common.mjs'
+import {safeLink,clean,lower,invariant,filterSecrets,uniq,isSlug,validateSources,publicQuery,cjk,stringList,int,hash,pathOk} from './common.mjs'
 import {reframe} from './frame.mjs'
 import {concepts,detectBoundary,tokens,alternatives,norm} from './language.mjs'
-const arrays={mechanisms:6,adjacents:4,contradictions:3,anchors:5,needs:8,avoid:8,paths:3,licenses:12}
-export const allowedKeys=new Set(['literal','intent','sources','minStars','lang','budget','deadline','timeout','searches','reads','mode','noIssues','noHop','noAwesome','private','includeLiteral','autoExpand','zoomOut','deep','dryRun','auth',...Object.keys(arrays)])
+const arrays={objects:10,actions:10,mechanisms:6,adjacents:4,contradictions:3,anchors:5,needs:8,avoid:8,paths:3,licenses:12}
+export const allowedKeys=new Set(['discover','showHN','wikiLists','external','literal','intent','sources','minStars','lang','budget','deadline','timeout','searches','reads','mode','noIssues','noHop','noAwesome','private','includeLiteral','autoExpand','zoomOut','deep','dryRun','auth',...Object.keys(arrays)])
 export function validate(o) {
   invariant(o&&typeof o==='object'&&!Array.isArray(o),'请输入需求对象')
   for(const k of Object.keys(o))invariant(allowedKeys.has(k),'不支持该字段 '+clean(k))
   const v={...o}
-  for(const k of ['noIssues','noHop','noAwesome','private','includeLiteral','autoExpand','zoomOut','deep','dryRun','auth']){
+  for(const k of ['discover','showHN','wikiLists','noIssues','noHop','noAwesome','private','includeLiteral','autoExpand','zoomOut','deep','dryRun','auth']){
     invariant(v[k]===undefined||typeof v[k]==='boolean',k+' 应为布尔值')
     v[k]??=false
   }
@@ -26,6 +26,15 @@ export function validate(o) {
   v.mode??='scout'
   invariant(['plan','retrieve','scout','expand','unwrap','deanchor'].includes(v.mode),'未知操作')
   v.sources=validateSources(v.sources)
+  invariant(!v.showHN||v.sources.includes('hn')&&v.mechanisms.length,'Show HN requires hn and a public mechanism')
+  invariant(!v.wikiLists||v.mode!=='unwrap'&&v.sources.includes('wiki')&&(v.adjacents.length||v.mechanisms.length),'Comparison requires wiki and a public term')
+  invariant(Array.isArray(v.external??[])&&(v.external??[]).length<=12,'Expect up to 12 external leads')
+  v.external=(v.external??[]).map(x=>{
+    invariant(x&&typeof x.title==='string'&&clean(x.title)&&x.title.length<=160&&['host','manual'].includes(x.origin)&&safeLink(x.url)?.startsWith('https://'),'Use {title, url: public HTTPS, origin: host or manual}')
+    const u=new URL(x.url)
+    invariant(!u.search&&!u.hash&&!filterSecrets(x.title),'Use a plain public URL and title')
+    return {title:clean(x.title,160),url:u.href,origin:x.origin}
+  })
   invariant(!v.anchors.length||v.sources.includes('github'),'读取指定仓库需要 github 来源')
   invariant(v.mode!=='deanchor'||v.literal,'请提供要重新考虑的需求')
   invariant(v.mode!=='unwrap'||v.anchors.length,'请提供 1 至 5 个仓库名')
@@ -116,12 +125,15 @@ export function plan(raw){
   if(v.mode==='unwrap'&&v.sources.includes('npm')&&!v.private)warnings.push('可向 npm 发送公开清单中最多 4 个依赖名，若要关闭请仅选 github。')
   if(!boundary&&v.mode!=='unwrap'&&(!needs.length||!v.needs.length))warnings.push('未显式定义验收条件。只提供方向，不直接批准采用。')
   const coreWords = uniq([...core.flatMap(s=>tokens(s)),...inferred.flatMap(x=>[x.key,...x.terms]),...needs.flatMap(x=>[...x.terms,...(x.compound||[]).flat()])])
-  if(v.deep&&v.sources.includes('github')&&v.mode!=='unwrap'&&!v.private&&!v.noHop)warnings.push('查到的公开仓库名可能来自包、讨论或目录。只会在已允许的 GitHub 中继续核对。')
-  if(v.deep&&!v.private&&!v.noHop&&tracks.length>=v.searches)warnings.push('首轮优先用完 GitHub 页预算。本轮扩词仅供查看，不自动再搜。')
-  if(v.deep&&!v.private&&!v.noHop&&tracks.length<v.searches)warnings.push('如有相关原文，深查可追加一次保留原机制词的公开查询。')
+  if(v.deep&&v.sources.includes('github')&&v.mode!=='unwrap'&&!v.private&&!v.noHop&&!v.discover)warnings.push('查到的公开仓库名可能来自包、讨论或目录。只会在已允许的 GitHub 中继续核对。')
+  if(v.deep&&!v.private&&!v.noHop&&!v.discover&&tracks.length>=v.searches)warnings.push('首轮优先用完 GitHub 页预算。本轮扩词仅供查看，不自动再搜。')
+  if(v.deep&&!v.private&&!v.noHop&&!v.discover&&tracks.length<v.searches)warnings.push('如有相关原文，深查可追加一次保留原机制词的公开查询。')
   const criteria={needs,avoid:v.avoid,licenses:v.licenses,minStars:v.minStars,lang:v.lang}
-  const contract=hash(JSON.stringify([v.literal,v.intent,criteria,core,adjacents,contradictions,v.sources,v.private,v.anchors]))
-  return {literal:v.private?'（原文仅在本机处理）':v.literal,private:v.private,anchors:v.anchors,
+  const options=v.discover||v.showHN||v.wikiLists||v.objects.length||v.actions.length||v.external.length
+    ?[!!v.discover,!!v.showHN,!!v.wikiLists,v.objects,v.actions,v.external]:[]
+  const contract=hash(JSON.stringify([v.literal,v.intent,criteria,core,adjacents,contradictions,v.sources,v.private,v.anchors,...options]))
+  return {discover:v.discover,showHN:v.showHN,wikiLists:v.wikiLists,objects:v.objects,actions:v.actions,external:v.external,
+    literal:v.private?'（原文仅在本机处理）':v.literal,private:v.private,anchors:v.anchors,
     mechanisms,adjacents,contradictions,tracks:tracks.slice(0,v.searches),pending:tracks.slice(v.searches),
     coreWords, ...criteria, boundary,warnings,reasons,contract,framing,
     crossSourceQueries:uniq([lead,...clash,...adjacents,...mechanisms].filter(Boolean)),
@@ -133,14 +145,47 @@ export function githubQuery(entry,p) {
   const qText=HOMONYM_EXACT_PHRASES.has(norm(entry.query))&&!/["()]/.test(entry.query)?'"'+entry.query+'"':entry.query
   return [qText,entry.field==='readme'?'in:name,description,readme':'',entry.field==='archive'?'archived:true':'',p.minStars?'stars:>='+p.minStars:'',p.lang?'language:'+p.lang:''].filter(Boolean).join(' ')
 }
+// A query id describes one first-pass request. Redirects and follow-ups never change its audience.
+export function schedule(p){
+  if(p.boundary)return []
+  const jobs=[], add=(source,query,phase,kind)=>jobs.push({id:'Q'+(jobs.length+1),source,query,phase,kind})
+  const enabled=s=>p.sources.includes(s)
+  const adj=p.adjacents[0], q=p.crossSourceQueries
+  const diversify=p.discover&&adj&&p.mechanisms.length&&p.mode!=='unwrap'
+  const target=diversify&&(p.sources.filter(s=>s!=='pypi').length>1||p.showHN)&&['wiki','crossref','hn','arxiv'].find(enabled)
+  for(const source of p.sources){
+    if(source==='github'){
+      for(const slug of p.anchors)add(source,slug,p.mode==='unwrap'?'inspect':'anchor','anchor')
+      for(const t of p.tracks)add(source,githubQuery(t,p),t.track,t.track)
+    }else if(source!=='pypi'&&q.length&&p.mode!=='unwrap'){
+      const term=source===target?adj:source==='hn'&&p.contradictions.length?q[1]||q[0]:
+        source==='npm'&&p.mechanisms.length>1&&p.deep?p.mechanisms[1]:q[0]
+      add(source,term,'search',p.adjacents.includes(term)?'adjacent':source==='hn'&&term!==q[0]?'tradeoff':'primary')
+    }
+  }
+  if(p.showHN)add('hn',p.mechanisms[0],'show','show')
+  if(p.wikiLists)add('wiki','intitle:Comparison '+(adj||p.mechanisms[0]),'comparison','directory')
+  return jobs
+}
+export function queryStatus(p,audit,preview=false){
+  const planned=schedule(p)
+  const result=planned.map(job=>{
+    const r=audit.requests.find(x=>x.planId===job.id)
+    const skip=audit.refusals.find(x=>x.planId===job.id)
+    return {...job,status:preview?'planned':!r?'skipped':!r.ok?'failed':!r.rows?'empty':r.truncated?'cut':'ok',
+      request:r?.id,rows:r?.rows,reason:r?.error||skip?.error}
+  })
+  if(!p.boundary&&p.mode!=='unwrap')for(const term of p.adjacents){
+    if(!planned.some(j=>j.query===term||j.source==='github'&&j.phase==='adjacent'&&j.query.startsWith(term+' ')))
+      result.push({id:'Q'+(result.length+1),source:'—',query:term,phase:'adjacent',kind:'adjacent',status:'unassigned'})
+  }
+  return result
+}
 export function outbound(p){
   if(p.boundary)return []
-  const q=p.mode==='unwrap'?[]:p.crossSourceQueries, preview=[]
+  const jobs=schedule(p),preview=[]
   for(const source of p.sources){
-    let terms=[]
-    if(source==='github')terms=[...p.anchors,...(p.mode==='unwrap'?[]:p.tracks.map(t=>githubQuery(t,p)))]
-    else if(source==='pypi')terms=[]
-    else if(q.length)terms=[source==='hn'&&p.contradictions.length?q[1]||q[0]:source==='npm'&&p.mechanisms.length>1&&p.deep?p.mechanisms[1]:q[0]]
+    const terms=jobs.filter(j=>j.source===source).map(j=>j.query)
     const follow=source==='github'?'同源仓库名、README、清单路径或议题':source==='pypi'?(!p.private&&!p.noHop?'公开 Python 依赖名（仅拆仓/深查时）':'无'):source==='npm'&&p.mode==='unwrap'&&!p.private?'公开依赖名':'无'
     preview.push({source,terms,follow})
   }

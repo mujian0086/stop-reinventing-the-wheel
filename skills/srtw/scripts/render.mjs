@@ -32,12 +32,33 @@ function frameText(f,en){
     ...f.protectedNeeds.length?[(en?'Protected constraints: ':'固定条件　')+md(f.protectedNeeds.join(' / '))]:[],
     ...f.suggestedQueries.length?[(en?'Suggested terms: ':'可补查　')+md(f.suggestedQueries.join(' / '))]:[],md(f.note),'']
 }
+function discoveryLines(r,en,compact=false){
+  const d=r.discovery, out=[]
+  const entry=t=>'- '+link(t.title,t.url)+' · '+md([t.source,t.request,t.posted,t.relation,t.object,t.challenger?'↗':null,t.stars!=null?t.stars+'★':null].filter(Boolean).join(' / '))+
+    (t.discussion&&t.url!==t.discussion?' · '+link(en?'discussion':'讨论',t.discussion):'')+
+    (t.proof?' · '+link(en?'source':'原文',t.proof):'')
+  if(d?.items?.length)out.push(en?'## Open first · leads, not verified':'## 先打开这些 · 仍需核实','',...d.items.map(entry),'')
+  if(r.phrases?.length)out.push(en?'Related phrases · review before sharing':'换一种叫法 · 确认后才外发',
+    ...r.phrases.slice(0,3).map(x=>'- '+link(x.query,x.url)+' · '+md(x.source)),'')
+  if(compact&&d?.community?.length){
+    const rest=d.community.filter(x=>!d.items.some(y=>x.id===y.id))
+    if(rest.length)out.push(en?'Community · unverified':'社区线索 · 待核实',...rest.map(entry))
+  }
+  if(!compact)for(const [title,rows] of [[en?'Local reading order':'本地复查顺序',d?.repositories],[en?'Imported leads':'外部导入',d?.external],[en?'One-hop suggestions':'下一跳建议',d?.related],[en?'Directories':'参考目录',d?.directories]]){
+    const rest=rows?.filter(x=>!d.items.some(y=>x.id===y.id))
+    if(rest?.length)out.push('### '+title,...rest.map(entry),'')
+  }
+  if(r.queryPlan?.length)out.push(en?'### Initial queries':'### 首轮去向',
+    ...r.queryPlan.map(x=>'- '+md([x.id,x.source,x.phase,x.query,x.status,x.request,x.reason].filter(Boolean).join(' · '))),'')
+  return out
+}
 export function renderCompact(r){
   if(!r.shortlist||r.framingOnly||r.preview)return renderMarkdown(r).split('\n').filter(Boolean).slice(0,55).join('\n')
   const en=isEnglish(r)
   const state=en?stateEn:stateZh
   const dTitle=en?(decisionTitleEn[r.decision.state]||r.decision.title):r.decision.title
   const out=['# SRTW · '+md(dTitle),md(r.decision.why),(en?'Next: ':'下一步　')+md(r.decision.next)]
+  out.push(...discoveryLines(r,en,true))
   const f=r.plan?.framing
   if(f?.routes.length)out.push((en?'Smallest test: ':'最小实验　')+md(f.experiment))
   if(r.disagreement)out.push(en?'Cross-check: '+md(r.disagreement.challenger)+' ranked #1 by retrieval, #'+r.disagreement.criteriaRank+' by criteria.':'交叉复核　'+md(r.disagreement.challenger)+' 在检索顺序上排首位，按条件排第 '+r.disagreement.criteriaRank+'。')
@@ -55,7 +76,7 @@ export function renderCompact(r){
   }
   if(r.smallProjectGems?.length)out.push((en?'Small-Project Gems (≤300★): ':'低星组件　')+r.smallProjectGems.slice(0,4).map(g=>link(g.fullName,g.url)+' ('+g.stars+'★'+(g.license?', '+g.license:'')+')').join(' · '))
   for(const a of (r.routes||[]).slice(0,2))out.push((en?'Upstream: ':'上游　')+link(a.slug,a.url))
-  for(const a of (r.autonomousExpansion?.terms||[]).slice(0,2))out.push((en?'Follow-up term: ':'补查　')+md(a.query)+' · '+link(en?'source':'出处',a.sources[0]?.url))
+  if(!r.phrases?.length)for(const a of (r.autonomousExpansion?.terms||[]).slice(0,2))out.push((en?'Follow-up term: ':'补查　')+md(a.query)+' · '+link(en?'source':'出处',a.sources[0]?.url))
   out.push(en?'Requests: '+r.cost.requests+'. Static leads only; no third-party code executed.':'成本　'+r.cost.requests+' 次请求。来源只作线索，未运行第三方代码。')
   return out.slice(0,55).join('\n')
 }
@@ -72,6 +93,7 @@ export function renderMarkdown(r){
     const dTitle=en?(decisionTitleEn[d.state]||d.title||d.state):(d.title||d.state)
     lines.push('## '+md(dTitle),'',md(d.why),'',(en?'**Next:** ':'**下一步** ')+md(d.next),...(d.flip?['',(en?'**Reconsider when:** ':'**重新考虑的条件** ')+md(d.flip)]:[]),'')
   }
+  lines.push(...discoveryLines(r,en))
   if(r.preview){
     for(const a of r.outbound)lines.push('- '+a.source+' · '+md(a.terms.join(' / ')||(en?'no search terms':'不提交查询'))+' · '+md(a.follow))
     lines.push('')
@@ -116,7 +138,7 @@ export function renderMarkdown(r){
   if(r.disagreement)lines.push(en?'## Ranking Disagreement':'## 两种排序的分歧','',en?md(r.disagreement.challenger)+' ranked #1 by retrieval order, #'+r.disagreement.criteriaRank+' by criteria.':md(r.disagreement.challenger)+' 按检索顺序排第 1，按条件排第 '+r.disagreement.criteriaRank+'。'+md(r.disagreement.why),'')
   if(r.plan?.framing?.routes.length)lines.push(...frameText(r.plan.framing,en))
   if(r.combinations?.length)lines.push(en?'## Complementary Pairs':'## 可试的配合','',...r.combinations.map(c=>'- '+md(c.repos.join(' + '))+' · '+md(c.check)),'')
-  const terms=r.terms||r.autonomousExpansion?.terms||[]
+  const terms=r.phrases?.length?[]:r.terms||r.autonomousExpansion?.terms||[]
   if(terms.length)lines.push(en?'## Vocabulary Leads':'## 可补查的词','',...terms.slice(0,4).map(t=>'- '+md(t.query)+' · '+link(t.sources[0].title,t.sources[0].url)),'')
   for(const t of (r.traces||r.results?.map(x=>x.trace).filter(Boolean)||[])){
     lines.push((en?'## Source Trace · ':'## 源码线索 · ')+md(t.repo),'',md(t.status)+' · '+md(t.commit||(en?'unpinned':'未固定版本')),'')
@@ -135,6 +157,10 @@ export function renderMarkdown(r){
   if(r.postmortems?.length)lines.push(en?'## HN Critiques & Postmortems':'## HN 踩坑与复盘','',...r.postmortems.slice(0,5).map(q=>'- '+link(q.title,q.hnUrl)+' · '+q.points+' pts / '+q.comments+(en?' comments':' 评论')),'')
   const groups=en?[['Packages',r.registries],['Papers',r.works],['Discussions',r.hn],['Wikipedia',r.wiki?.articles],['Upstream Leads',r.routes]]:[['包',r.registries],['论文',r.works],['讨论',r.hn],['百科',r.wiki?.articles],['上游线索',r.routes]]
   for(const [title,group] of groups){
+    if(group===r.hn&&r.discovery?.community?.length){
+      lines.push('## '+title,'',...r.discovery.community.map(t=>'- '+link(t.title,t.url)+(t.discussion!==t.url?' · '+link(en?'discussion':'讨论',t.discussion):'')),'')
+      continue
+    }
     if(group?.length)lines.push('## '+title,'',...group.slice(0,4).map(q=>'- '+link(q.title||q.name||q.slug,q.hnUrl||q.url)+(q.repoSlug?' → '+md(q.repoSlug):'')),'')
   }
   if(r.round)lines.push(en?'Follow-up requests: '+r.round.requests+', new doc mentions: '+md(r.round.addedMentions.join(', ')||'none')+'. '+md(r.round.reason):'追加 '+r.round.requests+' 次请求，新文档条件 '+md(r.round.addedMentions.join('、')||'无')+'。'+md(r.round.reason),'')

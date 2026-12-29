@@ -1,6 +1,7 @@
 // Expansion yields provenance-bearing suggestions, never facts. Follow-up keeps
 // the same contract and one of the already public mechanisms, not the raw idea.
 import {uniq,lower,publicQuery,filterSecrets,isSlug,clean,slugFromUrl} from './common.mjs'
+import {phrases} from './discovery.mjs'
 import {tokens,norm,has,alternatives} from './language.mjs'
 const common=new Set('research evaluation generating generated generator generate server library implementation efficient collection different small tools mcp cli sdk controlled solution stack package performance study study based model method framework time new user systems methods software learning based model network data open source introduction survey study towards related tools system approach support language tool package resources overview python javascript github website database general library framework developers source ai cpp java js api framework app collection code performance management service cloud web processing network drive server work design solution computer using algorithm architecture single end into science technical features used digital platform'.split(' '))
 function ok(w){return /^[a-z][a-z0-9+-]{2,23}$/.test(w)&&!common.has(w)&&!filterSecrets(w)}
@@ -49,7 +50,8 @@ export function vocabulary(plan,repos,x) {
     proposed.push({word,query:q,anchor:phrase,rank,sources:proof.slice(0,3)})
   }
   const terms=proposed.sort((a,b)=>b.rank-a.rank||a.word.localeCompare(b.word,'en')).slice(0,10)
-  return {terms,suggestedMechanisms:terms.slice(0,2).map(t=>t.query),suggestedAdjacents:terms.slice(2,5).map(t=>t.query),
+  // Keep anchored terms for v1 consumers. New independent phrases are review-only.
+  return {terms,phrases:phrases(plan,x,repos),suggestedMechanisms:terms.slice(0,2).map(t=>t.query),suggestedAdjacents:terms.slice(2,5).map(t=>t.query),
     note:plan.private?'原文保留在本地。下一轮只允许手动提供公开词。':plan.warnings[0]||'扩展词来自同一篇公开文本，保留了原机制，需要人工确认语义。'}
 }
 export function routes(plan,repos,extra,docs) {

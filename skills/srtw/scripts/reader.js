@@ -66,17 +66,17 @@ async function call(data,signal,plain=false){
   if(!res.ok)throw Error((await res.json()).error||tr('本机服务未响应','Local server did not respond'))
   return plain?res.text():res.json()
 }
-const draftTextIds=['idea','needs','repos','files','fileNeeds','mechanisms','adjacents','contradiction','avoid','licenses','budget']
+const draftTextIds=['external','objects','actions','idea','needs','repos','files','fileNeeds','mechanisms','adjacents','contradiction','avoid','licenses','budget']
 function saveFormDraft(){
   for(const id of draftTextIds)if($(id))formDraft[id]=$(id).value
-  for(const id of ['protect','deep','issues'])if($(id))formDraft[id]=Boolean($(id).checked)
+  for(const id of ['protect','deep','issues','discover','showHN','wikiLists'])if($(id))formDraft[id]=Boolean($(id).checked)
   if($('config'))formDraft.configOpen=Boolean($('config').open)
   const boxes=[...document.querySelectorAll('[name=src]')]
   if(boxes.length)formDraft.sources=boxes.filter(el=>el.checked).map(el=>el.value)
 }
 function restoreFormDraft(){
   for(const id of draftTextIds)if($(id)&&formDraft[id]!==undefined)$(id).value=formDraft[id]
-  for(const id of ['protect','deep','issues'])if($(id)&&typeof formDraft[id]==='boolean')$(id).checked=formDraft[id]
+  for(const id of ['protect','deep','issues','discover','showHN','wikiLists'])if($(id)&&typeof formDraft[id]==='boolean')$(id).checked=formDraft[id]
   if($('config')&&typeof formDraft.configOpen==='boolean')$('config').open=formDraft.configOpen
   if(Array.isArray(formDraft.sources)){
     const chosen=new Set(formDraft.sources)
@@ -97,6 +97,9 @@ function begin(preserve=false){
     '<label class="findonly">'+tr('权衡词','Tradeoff')+'<input id="contradiction" placeholder="retention vs workload"></label>'+
     '<label class="findonly">'+tr('排除词（逗号分隔）','Avoid terms (comma-separated)')+'<input id="avoid" placeholder="cloud only"></label>'+
     '<label class="findonly">'+tr('许可（SPDX，逗号分隔）','License (SPDX, comma-separated)')+'<input id="licenses" placeholder="MIT, Apache-2.0"></label>'+
+    '<div class="checks">'+[['discover',tr('跨来源分配相邻词','Route adjacent terms')],['showHN','Show HN'],['wikiLists','Wiki · Comparison']].map(([id,label])=>'<label class="'+(id==='showHN'?'':'findonly')+'"><input type="checkbox" id="'+id+'">'+label+'</label>').join('')+'</div>'+
+    '<label class="findonly">'+tr('本地对象别名（逗号分隔）','Local object aliases (comma-separated)')+'<input id="objects"></label><label class="findonly">'+tr('本地动作别名','Local action aliases')+'<input id="actions"></label>'+
+    '<label class="findonly">'+tr('本地补充公开链接，每行标题 | https://地址（不抓取）','Manual leads, one title | https://URL per line (no fetching)')+'<textarea id="external" rows="2"></textarea></label>'+
     '<div class="opts">'+choices.map(x=>'<label data-source="'+x+'"><input type="checkbox" name="src" value="'+x+'" '+(x!=='crates'?'checked':'')+'>'+sources[x]+'</label>').join('')+'</div>'+
     '<div class="checks"><label>'+tr('请求上限','Budget')+' <input type="number" min="1" max="60" id="budget" value="24"></label><label><input id="issues" type="checkbox" checked>'+tr('读议题','Issues')+'</label></div>'+
     '</div></details><div class="endline"><small>'+tr('预览不联网','Preview makes zero requests.')+'</small><button type="submit" class="primary" id="preview">'+tr('预览计划 →','Preview plan →')+'</button></div></form></section>'+
@@ -117,7 +120,7 @@ function fields(m){
   '<label>'+tr('硬性条件','Must-have requirements')+' <small>'+tr('每行一项，最多 8 项','up to 8, one per line')+'</small><textarea id="needs" rows="3" placeholder="'+tr('离线=offline|local first&#10;合并=conflict resolution|merge','offline=offline|local first&#10;merge=conflict resolution|merge')+'"></textarea></label>'
   for(const id of ['needs','repos','files','fileNeeds'])if($(id))$(id).value=formDraft[id]||''
   document.querySelectorAll('.findonly').forEach(el=>el.hidden=is)
-  document.querySelectorAll('[data-source]').forEach(el=>{el.hidden=is&&!['github','npm','pypi','crates'].includes(el.dataset.source);if(is&&el.dataset.source==='github')el.querySelector('input').checked=true})
+  document.querySelectorAll('[data-source]').forEach(el=>{el.hidden=is&&!['github','hn','npm','pypi','crates'].includes(el.dataset.source);if(is&&el.dataset.source==='github')el.querySelector('input').checked=true})
   document.querySelectorAll('.switch button').forEach(b=>b.className=(b.dataset.do==='inspect')===is?'selected':'plain')
   invalid()
 }
@@ -131,8 +134,10 @@ const split=id=>($(id)?.value||'').split(/[,，]/g).map(s=>s.trim()).filter(Bool
 function input(){
   const controls={mode,private:$('protect').checked,budget:Number($('budget').value),mechanisms:lines('mechanisms'),deep:$('deep').checked,noIssues:!$('issues').checked,
       sources:[...document.querySelectorAll('[data-source]:not([hidden]) input:checked')].map(el=>el.value)}
+  controls.showHN=!!$('showHN')?.checked
   if(mode==='unwrap')return {...controls,anchors:lines('repos'),paths:lines('files'),needs:lines('fileNeeds')}
-  return {...controls,literal:$('idea').value,needs:lines('needs'),adjacents:lines('adjacents'),contradictions:lines('contradiction'),licenses:split('licenses'),avoid:split('avoid')}
+  const external=lines('external').map(line=>{const i=line.lastIndexOf('|');return {origin:'manual',title:line.slice(0,i).trim(),url:i<0?'':line.slice(i+1).trim()}})
+  return {...controls,external,objects:split('objects'),actions:split('actions'),discover:!!$('discover')?.checked,wikiLists:!!$('wikiLists')?.checked,literal:$('idea').value,needs:lines('needs'),adjacents:lines('adjacents'),contradictions:lines('contradiction'),licenses:split('licenses'),avoid:split('avoid')}
 }
 function alternateFrame(f,allow=false) {
   if(!f)return ''
@@ -153,7 +158,9 @@ async function preview(){
     const p=a.plan;previewFrame=p.framing
     pane.innerHTML='<div class="box guide"><div class="eyebrow">'+tr('02　/　尚未联网','02 / PREVIEW · OFFLINE')+'</div>'+
       (p.boundary?'<h2>'+h(a.decision.state==='INFEASIBLE'?tr('先改变条件','Change constraints'):tr('先补充需求','Clarify goal'))+'</h2><p>'+h(a.decision.why)+'</p><p>'+h(a.decision.next)+'</p>':
-      '<h2>'+tr('这些内容会公开查询','Public queries to send')+'</h2>'+a.outbound.map(e=>rule(sources[e.source],e.terms.join('　/　')||e.follow)).join('')+
+      '<h2>'+tr('这些内容会公开查询','Public queries to send')+'</h2>'+(a.queryPlan?.filter(x=>x.status==='planned').map(x=>rule(x.id+' '+sources[x.source]+' / '+x.phase,x.query)).join('')||'')+
+      a.outbound.filter(e=>!e.terms.length||e.follow!=='无').map(e=>rule(sources[e.source],e.follow)).join('')+
+      (a.queryPlan?.filter(x=>x.status==='unassigned').map(x=>rule(tr('未分配，不外发','Unassigned, stays local'),x.query)).join('')||'')+
       '<p class="fine">'+tr('上限 '+p.budget+' 次匿名请求。可能继续读取已选来源的公开仓名、文档、源码路径和议题。','Up to '+p.budget+' anonymous requests. May read public repo metadata, READMEs, source paths, and issues from selected sources.')+(p.deep&&!p.private?tr('深查还会检查公开代码目录及少量源文件。',' Deep trace also inspects public code trees and a few source files.'):'')+'</p>'+
       (p.framing?.routes.length?'<details class="hypothesis"><summary>'+tr('还有别的解法吗？　','Alternative angle: ')+h(p.framing.routes[0].field)+'</summary>'+alternateFrame(p.framing,true)+'</details>':'')+
       (p.pending?.length?rule(tr('此次暂不查','Deferred for now'),p.pending.map(t=>t.query).join(' / ')):'')+
@@ -207,11 +214,23 @@ function draw(){
     '</section><nav id="tabs" aria-label="报告章节">'+tabs.map(([k,v])=>button('tab',v,'nav',k)).join('')+'</nav><div id="content"></div></main>'+footer())
   drawTab()
 }
+function discoveryBox(r){
+  const d=r.discovery
+  const line=t=>'<p>'+link(t.title,t.url)+' · '+h([t.source,t.request,t.posted,t.relation,t.object,t.stars!=null?t.stars+'★':null].filter(Boolean).join(' / '))+
+    (t.discussion&&t.discussion!==t.url?' · '+link(tr('讨论','Discussion'),t.discussion):'')+
+    (t.proof?' · '+link(tr('原文','Source'),t.proof):'')+'</p>'
+  if(!d?.items?.length&&!r.phrases?.length&&!r.queryPlan?.length)return ''
+  const more=[...(d?.community||[]),...(d?.repositories||[]),...(d?.related||[]),...(d?.external||[]),...(d?.directories||[])].filter(t=>!d.items.some(y=>y.id===t.id))
+  return '<section class="box section">'+(d?.items?.length?'<h2>'+tr('先打开这些 · 仍需核实','Open first · unverified leads')+'</h2>'+d.items.map(line).join(''):'')+
+    (more.length?'<details><summary>'+tr('更多候选','More candidates')+'</summary>'+more.map(line).join('')+'</details>':'')+
+    (r.phrases?.length?'<p>'+tr('换一种叫法 · 确认后才外发','Related phrases · review before sharing')+'　'+r.phrases.slice(0,3).map(t=>link(t.query,t.url)+' · '+h(t.source)).join(' · ')+'</p>':'')+
+    (r.queryPlan?.length?'<details><summary>'+tr('首轮去向','Initial queries')+' · '+h(r.queryPlan.length)+'</summary>'+r.queryPlan.map(x=>rule(x.id+' '+x.source+' / '+x.phase,x.query+' · '+x.status+' '+(x.reason||''))).join('')+'</details>':'')+'</section>'
+}
 function drawTab(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',String(tab===b.dataset.value)))
   const r=report
   if(tab==='pick'&&r.shortlist){
-    $('content').innerHTML=(r.plan.literal?'<div class="query"><span>原需求</span><strong>'+h(r.plan.literal)+'</strong>'+
+    $('content').innerHTML=discoveryBox(r)+(r.plan.literal?'<div class="query"><span>原需求</span><strong>'+h(r.plan.literal)+'</strong>'+
       '<span class="rowend">'+r.shortlist.length+' 项优先阅读　/　'+r.repos.length+' 个仓库</span></div>':'')+
       (r.disagreement?'<div class="disagree"><div><strong>值得交叉复核　'+h(r.disagreement.challenger)+'</strong><p>按检索顺序第 1，按条件第 '+h(r.disagreement.criteriaRank)+'。'+(r.disagreement.moved?'为它保留第 3 个阅读位。':'用同一样本对照。')+'</p></div>'+button('inspectAlt','对照这两项','neutral')+'</div>':'')+
       (r.repos.length?'<details class="lens"><summary>试改筛选条件　<span class="fine">只在本页重算，不联网</span></summary><div class="contents"><div class="line"><label>优先满足<select id="activeNeed"><option value="">所有条件</option>'+r.needs.map(n=>'<option value="'+h(n.id)+'" '+(activeNeed===n.id?'selected':'')+'>'+h(n.label)+'</option>').join('')+'</select></label><label>保留哪些候选<select id="lens">'+[['any','不设限制'],['clue','有摘要、原文或源码线索'],['mention','有文档或源码匹配'],['caution','有冲突或仅计划中'],['unknown','信息不足，值得补查']].map(([k,v])=>'<option value="'+k+'" '+(k===lens?'selected':'')+'>'+v+'</option>').join('')+'</select></label><small>选“所有条件”时，正面要求逐项满足。<br>标签不计入证据，结果为零也不代表没有方案。</small></div></div></details>'+
@@ -229,7 +248,7 @@ function drawTab(){
       $('search').oninput=e=>{search=e.target.value;drawList()}
       drawList()
     }
-  }else if(tab==='pick')$('content').innerHTML=otherReport()
+  }else if(tab==='pick')$('content').innerHTML=discoveryBox(r)+otherReport()
   else if(tab==='log')$('content').innerHTML=ledger()
   else if(tab==='more')$('content').innerHTML=extra()
   else if(tab==='compare')$('content').innerHTML=compare()
@@ -365,14 +384,14 @@ function ledger(){
 }
 function extra(){
   const r=report
-  const ideas=r.terms||r.autonomousExpansion?.terms||[]
+  const ideas=r.phrases?.length?[]:r.terms||r.autonomousExpansion?.terms||[]
   const parts=[['词汇线索',ideas,t=>rule(t.query,'保留 '+t.anchor+'，新词来自 '+t.sources[0].via)+'<p>'+link(t.sources[0].title,t.sources[0].url)+'</p>'],
     [tr('值得关注的低星真组件 (≤300★)','Small-Project Gems (≤300★)'),r.smallProjectGems,g=>'<p>'+link(g.fullName,g.url)+'　'+h(g.stars+'★ · '+(g.license||tr('许可待查','no license'))+' · '+(g.pushedAt||'—'))+'</p><small>'+h((g.trustSignals||[]).join(' · ')+(g.description?' — '+g.description:''))+'</small>'],
     [tr('HN 踩坑与复盘','HN Postmortems'),r.postmortems,t=>'<p>'+link(t.title,t.hnUrl)+'　'+h(t.points+' pts · '+t.comments+tr(' 条评论',' comments'))+'</p>'],
     ['值得追到原仓',r.routes,t=>'<p>'+link(t.slug,'https://github.com/'+t.slug)+'　'+link('线索来自 '+t.from,t.url)+'</p>'],
     ['软件包',r.registries,t=>'<p>'+link(t.name+' · '+t.version,t.url)+'　'+h(t.description)+'</p>'+(t.repoSlug?'<p>'+link(t.repoSlug,'https://github.com/'+t.repoSlug)+'</p>':'')],
     ['论文',r.works,t=>'<p>'+link(t.title,t.url)+'　'+h(t.year||t.published||'')+'</p>'],
-    ['讨论',r.hn,t=>'<p>'+link(t.title,t.hnUrl)+'　'+h(t.comments)+' 条评论</p>'],
+    ['讨论',r.hn,t=>'<p>'+link(t.title,t.url||t.hnUrl)+' · '+link(tr('讨论','Discussion'),t.hnUrl)+'　'+h(t.comments)+' 条评论</p>'],
     ['百科词义',r.wiki?.articles,t=>'<p>'+link(t.title,t.url)+'　'+h(t.snippet)+'</p>'],
     ['未关闭议题，按更新时间取样',r.painPoints,issue]]
   return '<section class="box section"><h2>下一条线索从哪里来</h2><p>这里展示索引、讨论和可能的相邻术语。提到某个项目，不能单独证实它满足条件。</p>'+
