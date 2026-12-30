@@ -1,3 +1,4 @@
+import {localEvidence} from './local-evidence.mjs'
 import {recordBook} from './record-book.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -31,6 +32,26 @@ function frameText(f,en){
     ...f.routes.map(a=>'- '+link(a.resource,a.url)+' · '+md(a.seed)+' · '+md(a.limit)),
     ...f.protectedNeeds.length?[(en?'Protected constraints: ':'固定条件　')+md(f.protectedNeeds.join(' / '))]:[],
     ...f.suggestedQueries.length?[(en?'Suggested terms: ':'可补查　')+md(f.suggestedQueries.join(' / '))]:[],md(f.note),'']
+}
+function activity(r,x,en){
+  const t=(zh,eng)=>en?eng:zh
+  const date=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d/.test(s)&&Number.isFinite(Date.parse(s))?s.slice(0,10):'—'
+  const stars=Number.isSafeInteger(x.stars)&&x.stars>=0?x.stars+' ★':'—'
+  const push=t('最近推送 ','Pushed ')+date(x.pushedAt)
+  const rows=(r.painPoints||[]).filter(v=>v.repo===x.fullName)
+  const check=(r.issueChecks||[]).find(c=>c.fullName===x.fullName)
+  const complete=['首页，按更新时间排序','前两页，按更新时间排序'].includes(check?.status)
+  const latest=rows.map(v=>date(v.updatedAt)).filter(d=>d!=='—').sort().at(-1)
+  let issue=x.archived?t('已归档','Archived'):x.disabled?t('仓库停用','Disabled'):x.hasIssues===false?t('未启用','Off'):
+    !check?t('未查','Not sampled'):complete?t('样本为空','Empty sample'):t('未查成','Unavailable')
+  if(rows.length)issue=(check&&!complete?t('部分数据 · ','Partial · '):'')+
+    (en?rows.length+' sampled · latest update ':'抽样 '+rows.length+' 条 · 最近更新 ')+(latest||'—')
+  const url=/^[\w.-]+\/[\w.-]+$/.test(x.fullName)&&x.url==='https://github.com/'+x.fullName?x.url+'/issues':''
+  return {stars,push,issue,url}
+}
+function activityText(r,x,en){
+  const a=activity(r,x,en)
+  return [a.stars,a.push,link(en?'Open issues':'未关闭议题',a.url)+' '+a.issue].join(' · ')
 }
 function hnGroups(r){
   const ids=new Set((r.queryPlan||[]).filter(x=>x.phase==='show'&&x.request).map(x=>x.request))
@@ -71,7 +92,25 @@ function discoveryLines(r,en,compact=false){
   }
   return out
 }
-export function renderCompact(r){
+function evidenceLines(r,opts,en,compact=false){
+  const labels=en?{supported:'Documented',partial:'Partial',mismatch:'Mismatch',unclear:'Unclear'}:
+    {supported:'文档支持',partial:'部分满足',mismatch:'用途不符',unclear:'证据不足'}
+  const rows=localEvidence(r,opts.evidence),seen=new Set()
+  return rows.filter(x=>{
+    if(!compact)return true
+    const group=(x.repo?'repo':'web')+x.status
+    return !seen.has(group)&&seen.add(group)
+  }).map(x=>{
+    const name=opts.linksOnly?new URL(x.target).hostname+(x.repo?'/'+x.repo:''):x.title
+    const parts=[link(name,x.target),labels[x.status],x.date]
+    if(x.source!==x.target)parts.push(link(en?'Source':'原文',x.source))
+    if(x.discussion)parts.push(link(en?'Discussion':'讨论',x.discussion))
+    if(!opts.linksOnly)parts.push(md(x.basis))
+    if(!compact)parts.push('“'+md(x.quote)+'”')
+    return (compact?(en?'Local note · untested · ':'本地复核 · 未实测 · '):'- ')+parts.join(' · ')
+  })
+}
+export function renderCompact(r,opts={}){
   if(!r.shortlist||r.framingOnly||r.preview)return renderMarkdown(r).split('\n').filter(Boolean).slice(0,55).join('\n')
   const en=isEnglish(r)
   const state=en?stateEn:stateZh
@@ -84,7 +123,7 @@ export function renderCompact(r){
   out.push((en?'Unverified requirements: ':'待核条件　')+md(r.needs.filter(n=>n.gap).map(n=>n.label).join(' / ')||(en?'all require live testing':'全部仍待实测')))
   for(const s of r.shortlist.slice(0,3)){
     const c=r.repos.find(t=>t.fullName===s.fullName)
-    out.push('## '+link(c.fullName,c.url)+' · '+md(c.license||(en?'license unknown':'许可待查')),md(c.description))
+    out.push('## '+link(c.fullName,c.url)+' · '+md(c.license||(en?'license unknown':'许可待查')),md(c.description)+' · '+activityText(r,c,en))
     const matches=[]
     for(const n of r.needs){
       const cell=c.cells.find(t=>t.id===n.id)
@@ -102,7 +141,15 @@ export function renderCompact(r){
   // Reserve the v1 leaders, evidence, gems and cost before optional reading links.
   const extras=discoveryLines(r,en,true).filter(Boolean)
   const result=[...out,...extras.slice(0,Math.max(0,55-out.length))].join('\n')
-  if(result.length<=16000)return result
+  const proof=evidenceLines(r,opts,en,true)
+  if(result.length<=16000){
+    let text=result
+    for(const row of proof){
+      if(text.split('\n').length>=55||text.length+row.length+1>16000)break
+      text+='\n'+row
+    }
+    return text
+  }
   // Very long source URLs and labels can exceed the MCP text budget.
   // Compress the evidence matrix to requirement IDs, never drop a leading row.
   const priority=[out[0],out[2],...r.shortlist.slice(0,3).map(s=>{
@@ -119,7 +166,7 @@ export function renderCompact(r){
   }
   return priority.join('\n')
 }
-export function renderMarkdown(r){
+export function renderMarkdown(r,opts={}){
   const en=isEnglish(r)
   const state=en?stateEn:stateZh
   if(r.framingOnly)return [en?'# SRTW · Local Reframe':'# SRTW · 本机拆解','',md(r.rung0_literal),'',...frameText(r,en),en?'No network requests made.':'本次未联网。'].join('\n')
@@ -164,7 +211,7 @@ export function renderMarkdown(r){
     lines.push(en?'## Top Candidates':'## 先读这几项','')
     for(const [i,x] of r.shortlist.entries()){
       const c=r.repos.find(z=>z.fullName===x.fullName)
-      lines.push('### '+(i+1)+'. '+link(c.fullName,c.url)+' · '+md(c.license||(en?'license unknown':'许可待查'))+'','',md(c.description),'')
+      lines.push('### '+(i+1)+'. '+link(c.fullName,c.url)+' · '+md(c.license||(en?'license unknown':'许可待查'))+'','',md(c.description),'',activityText(r,c,en),'')
       if(c.issues.length)lines.push((en?'Caveats: ':'注意 ')+md(c.issues.join(' / ')),'')
       for(const n of r.needs){
         const cell=c.cells.find(z=>z.id===n.id)
@@ -191,6 +238,8 @@ export function renderMarkdown(r){
   if(r.smallProjectGems?.length){
     lines.push(en?'## Small-Project Gems (≤300★)':'## 值得关注的低星真组件 (≤300★)','',...r.smallProjectGems.map(g=>'- '+link(g.fullName,g.url)+' · '+g.stars+'★ · '+md(g.license||(en?'license unknown':'许可待查'))+' · '+md(g.pushedAt||'—')+' · '+g.trustSignals.map(md).join(', ')+(g.description?' — '+md(g.description.slice(0,88)):'')),'')
   }
+  const proof=evidenceLines(r,opts,en)
+  if(proof.length)lines.push(en?'## Local source notes · not tested':'## 本地复核依据 · 未实测','',...proof,'')
   const points=r.painPoints||r.results?.flatMap(t=>t.painPoints)||[]
   if(points.length)lines.push(en?'## Open Issues (recently updated)':'## 未关闭议题，按更新时间取样','',...points.slice(0,10).map(q=>'- '+link(q.repo+' #'+q.number+' '+q.title,q.url)+' · 👍 '+q.reactions+' / total '+q.totalReactions+' · '+md(q.updatedAt?.slice(0,10)||'—')),'')
   if(r.postmortems?.length)lines.push(en?'## HN Critiques & Postmortems':'## HN 踩坑与复盘','',...r.postmortems.slice(0,5).map(q=>'- '+link(q.title,q.hnUrl)+' · '+q.points+' pts / '+q.comments+(en?' comments':' 评论')),'')
@@ -218,11 +267,12 @@ export function renderMarkdown(r){
   return lines.join('\n').trim()
 }
 function resource(name){return readFileSync(new URL('./'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n')}
-export function renderHtml(report,{desk=false}={}){
-  const css=resource('reader.css'),js='const localRecords=('+recordBook.toString().replace(/\r\n/g,'\n')+')();\n'+resource('reader.js')
+export function renderHtml(report,{desk=false,evidence}={}){
+  const proof=localEvidence(report,evidence)
+  const css=resource('reader.css'),js=activity.toString().replace(/\r\n/g,'\n')+'\nconst localRecords=('+recordBook.toString().replace(/\r\n/g,'\n')+')();\n'+resource('reader.js')
   const digest=createHash('sha256').update(js).digest('base64')
   const csp="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-"+digest+"'; connect-src "+(desk?"'self'":"'none'")
-  const text=report?renderMarkdown(report):''
+  const text=report?renderMarkdown(report,{evidence}):''
   const fallback=text+(report?.repos?.length?'\n\n## Raw candidates\n'+report.repos.map(r=>clean(r.fullName)+' · '+clean(r.description,500)).join('\n'):'')
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="'+esc(csp)+'"><title>Stop Reinventing the Wheel (SRTW)</title><style>'+css+'</style></head><body><a class="skip" href="#main">Skip to content</a><div id="root"></div><noscript><pre>'+esc(fallback||'Enable JavaScript in your browser or use the CLI.')+'</pre></noscript><script type="application/json" id="payload">'+safeJson({report,desk,version:VERSION})+'</script><script>'+js+'</script></body></html>'
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="'+esc(csp)+'"><title>Stop Reinventing the Wheel (SRTW)</title><style>'+css+'</style></head><body><a class="skip" href="#main">Skip to content</a><div id="root"></div><noscript><pre>'+esc(fallback||'Enable JavaScript in your browser or use the CLI.')+'</pre></noscript><script type="application/json" id="payload">'+safeJson({report,desk,version:VERSION,...(proof.length?{proof}:{})})+'</script><script>'+js+'</script></body></html>'
 }

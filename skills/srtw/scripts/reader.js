@@ -1,6 +1,6 @@
 (() => {
 'use strict'
-const {report:sample,desk,version}=JSON.parse(document.getElementById('payload').textContent)
+const {report:sample,desk,version,proof=[]}=JSON.parse(document.getElementById('payload').textContent)
 const root=document.getElementById('root')
 const $=id=>document.getElementById(id)
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -243,6 +243,7 @@ function drawTab(){
       [['short','优先阅读'],['all','全部仓库'],['eligible','有相关线索'],['archive','归档或久未更新'],['index','目录与资料'],['related','分支和镜像'],['offTopic','相关性弱'],['mechanism','机制词'],['adjacent','相邻领域'],['tradeoff','两难条件'],['longtail','长尾线索'],['anchored','锚定扩展']].map(([v,t])=>'<option value="'+v+'" '+(filter===v?'selected':'')+'>'+t+'</option>').join('')+
         '</select><input id="search" type="search" aria-label="在结果中查找" placeholder="查名称或说明" value="'+h(search)+'"></div><div id="count"></div><div id="list"></div></aside><article id="detail" class="box detail"></article></div>':
         empty(r.decision?.why||'这次没有仓库结果，可查其他路线。'))+
+      sourceNote('')+
       (r.caseNote?'<div class="footnote">'+h(r.caseNote.caution)+'</div>':'')+
       (r.combinations?.length?'<section class="box section"><h2>文档线索互补</h2>'+r.combinations.map(c=>rule(c.repos.join(' + '),c.check)).join('')+'</section>':'')
     if($('filter')){
@@ -305,6 +306,21 @@ function traceBlock(trace){
       f.matches.slice(0,4).map(m=>'<blockquote><code>'+h(m.quote)+'</code> '+link('L'+m.line,m.url)+'</blockquote>').join('')+
       '</div></details>').join('')+'<p class="fine">'+h(trace.status)+'。'+h(trace.limit)+'</p></section>'
 }
+function sourceNote(repo){
+  if(report!==sample||!proof.length)return ''
+  const items=proof.filter(x=>x.repo===repo)
+  if(!items.length)return ''
+  const labels={supported:tr('文档支持','Documented'),partial:tr('部分满足','Partial'),mismatch:tr('用途不符','Mismatch'),unclear:tr('证据不足','Unclear')}
+  return '<section data-evidence="'+(repo?'repo':'web')+'" class="'+(repo?'footnote':'box section')+'"><strong>'+tr('后补依据 · 未实测，保留原检索判断','Source notes · untested, original assessment retained')+'</strong>'+
+    items.map(x=>'<div class="rule"><span>'+h(labels[x.status])+'<br>'+h(x.date)+'</span><div style="overflow-wrap:anywhere">'+
+      (repo?'':link(x.title,x.target)+' · '+link(tr('讨论','Discussion'),x.discussion))+
+      '<p>'+h(x.basis)+'</p><details><summary>'+tr('查看原句','Source excerpt')+'</summary><p>'+h(x.quote)+'</p>'+
+      link(tr('原始资料','Source'),x.source)+'</details></div></div>').join('')+'</section>'
+}
+function issueSample(x){
+  const a=activity(report,x,isEn())
+  return link(tr('未关闭议题','Open issues'),a.url)+'　'+h(a.issue)
+}
 function detail(x){
   const r=report
   const doc=x.document
@@ -313,7 +329,9 @@ function detail(x){
   const label={candidate:'候选实现',archive:'归档或停用',index:'资料入口',related:'分支或镜像'}
   return '<div class="line"><div class="eyebrow">'+h(x.offTopic?'相关性不足':label[x.role])+'</div>'+button('toggle',included?'✓ 已加入比较':'＋ 加入比较','neutral',selected,'aria-pressed="'+included+'"')+'</div>'+
     '<h2>'+link(x.fullName,x.url)+'</h2><p class="desc">'+h(x.description||'没有项目简介')+'</p>'+
-    '<div class="chips">'+terms([x.language,x.license||'许可待查',x.stars+' ★','最近推送 '+when(x.pushedAt)].filter(Boolean))+'</div>'+
+    '<div class="chips">'+terms([x.language,x.license||'许可待查',activity(r,x,isEn()).stars,activity(r,x,isEn()).push].filter(Boolean))+'</div>'+
+    '<p class="fine">'+issueSample(x)+'</p>'+
+    sourceNote(x.fullName)+
     (x.issues.length?'<div class="warning">'+h(x.issues.join(' · '))+'</div>':'')+
     (x.family!==x.fullName.toLowerCase()?'<p>上游　'+h(x.family)+'</p>':'')+
     '<div class="line criteria"><h3>逐条检查</h3><span class="fine">'+(r.needs.some(n=>!n.explicit)?'推断条件，待确认':'按你设置的条件')+'</span></div>'+
@@ -334,6 +352,8 @@ function compare(){
   if(!rs.length)return empty('在阅读页选择要比较的项目，最多三项。')
   const row=(name,fn)=>'<tr><th scope="row">'+h(name)+'</th>'+rs.map(x=>'<td>'+fn(x)+'</td>').join('')+'</tr>'
   return '<div class="box section"><div class="line"><h2>同一份需求，逐格核对</h2>'+button('tab','调整候选','neutral','pick')+'</div><p>只列你选中的候选。缺证、否定和计划中的能力都需要再核验。</p><div class="overflow"><table><thead><tr><th>条件</th>'+rs.map(x=>'<th>'+link(x.fullName,x.url)+' '+button('toggle','移除','plain',r.repos.indexOf(x))+'</th>').join('')+'</tr></thead><tbody>'+
+    row(tr('星数','Stars'),x=>h(activity(r,x,isEn()).stars))+row(tr('最近推送','Last push'),x=>h(when(x.pushedAt)))+
+    row(tr('未关闭议题抽样','Open issue sample'),issueSample)+
     row('许可',x=>h(x.license||'未知'))+row('同源归并',x=>h(x.family))+
     r.needs.map(n=>row(n.label,x=>cellContent(x,x.cells.find(c=>c.id===n.id)))).join('')+
     row('还要留意',x=>h(x.issues.join(' · ')||'仍需实际验证'))+'</tbody></table></div></div>'

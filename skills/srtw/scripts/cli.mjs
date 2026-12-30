@@ -11,7 +11,7 @@ export const fail=e=>{console.error('SRTW · '+clean(e?.message||e,300));process
 const fields={'--object':'objects','--action':'actions', '-m':'mechanisms','--mechanism':'mechanisms','-a':'adjacents','--adjacent':'adjacents','-c':'contradictions','--contradiction':'contradictions','--need':'needs','--avoid':'avoid','--anchor':'anchors','--path':'paths','--license':'licenses'}
 const single={'--sources':'sources','--literal':'literal','-l':'literal','--lang':'lang','--min-stars':'minStars','--reads':'reads','--budget':'budget','--searches':'searches','--deadline':'deadline','--timeout':'timeout','--intent':'intent'}
 const flags={'--discover':'discover','--show-hn':'showHN','--wiki-lists':'wikiLists','--deep':'deep','--zoom-out':'zoomOut','--no-hop':'noHop','--no-issues':'noIssues','--no-awesome':'noAwesome','--private':'private','--include-literal':'includeLiteral','--dry-run':'dryRun','--auth':'auth'}
-const files={'--out':'out','--html':'html','--brief':'brief','--template':'template'}
+const files={'--evidence':'evidence','--out':'out','--html':'html','--brief':'brief','--template':'template'}
 function readJson(path,max=12_000_000){
   invariant(path==='-'||statSync(path).size<=max,'文件超出上限')
   const txt=readFileSync(path==='-'?0:path,'utf8')
@@ -41,6 +41,8 @@ export function parseArgs(argv) {
     else if(a.startsWith('-'))throw Error('未知选项 '+a)
     else rest.push(a)
   }
+  if(io.evidence)invariant(!/^(?:[a-z]+:)?[\\/]{2}/i.test(io.evidence),'Use a local evidence file')
+  if(io.evidence)invariant(cmd==='render'&&!io.template&&!io.json&&!/\.json$/i.test(io.out||''),'--evidence is only for offline render to text or HTML')
   if(['desk','mcp'].includes(cmd))invariant(!rest.length&&!Object.keys(v).length&&!Object.keys(io).length,'服务器模式不接受额外参数')
   if(['review','compare','demo','render'].includes(cmd)){
     invariant(cmd==='demo'?!rest.length:rest.length===(cmd==='render'?1:2),'请输入正确的文件数量')
@@ -83,7 +85,7 @@ export async function main(argv){
   if(cmd==='desk')return (await import('./desk.mjs')).startDesk({open:io?.open})
   const paths=[io.out,io.template,io.html].filter(Boolean).map(f=>safeDestination(f,io.replace).toLowerCase())
   invariant(new Set(paths).size===paths.length,'报告、核验表和网页要使用不同文件')
-  for(const f of [...(rest??[]),io.brief].filter(Boolean))invariant(!paths.includes(resolve(f).toLowerCase()),'不能覆盖输入文件')
+  for(const f of [...(rest??[]),io.brief,io.evidence].filter(Boolean))invariant(!paths.includes(resolve(f).toLowerCase()),'不能覆盖输入文件')
   let data
   if(cmd==='review')data=review(readJson(rest[0]),readJson(rest[1],90000))
   else if(cmd==='compare')data=compareReports(readJson(rest[0]),readJson(rest[1]))
@@ -92,9 +94,10 @@ export async function main(argv){
     data=readJson(rest[0])
     invariant(['srtw.v1','prior-art.v1','outframe.v4'].includes(data?.format),'只接受 SRTW 报告格式')
   }else data=await engine(input)
+  const opts=io.evidence?{evidence:readJson(io.evidence,180000)}:{}
   if(io.template){invariant(data.shortlist,'此操作没有候选核验表');output(io.template,JSON.stringify(template(data),null,2)+'\n',io.replace)}
-  if(io.html)output(io.html,renderHtml(data),io.replace)
-  const payload=io.json||/\.json$/i.test(io.out||'')?JSON.stringify(data,null,2):io.compact?renderCompact(data):renderMarkdown(data)
+  if(io.html)output(io.html,renderHtml(data,opts),io.replace)
+  const payload=io.json||/\.json$/i.test(io.out||'')?JSON.stringify(data,null,2):io.compact?renderCompact(data,opts):renderMarkdown(data,opts)
   if(io.out)output(io.out,payload+'\n',io.replace)
   else console.log(payload)
 }
