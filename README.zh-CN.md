@@ -48,7 +48,7 @@ cd stop-reinventing-the-wheel
 
 - **MCP 服务**：配置 stdio 启动命令 `node bin/srtw.mjs mcp`
   - 服务名：`srtw`
-  - 提供工具：`srtw_deanchor`（拆解需求）、`srtw_plan`（离线预览查询词）、`srtw_retrieve`（多源检索）、`srtw_expand_terms`（扩展术语）、`srtw_unwrap`（拆解单仓依赖与源码行）
+  - 提供工具：`srtw_deanchor`（拆解需求）、`srtw_plan`（离线预览查询词）、`srtw_retrieve`（多源检索）、`srtw_expand_terms`（扩展术语）、`srtw_unwrap`（拆解单仓依赖与源码行）、`srtw_lookup`（检索时传 `keep:true`，用返回的 `snapshot` 在同一会话内离线回查，最多保留 10 分钟）
 
 ### 2. 命令行（`srtw`）
 
@@ -61,6 +61,9 @@ node bin/srtw.mjs deanchor "Electron 桌面白板和多智能体卡片"
 # 先预览外发词和来源（不联网），确认后再查
 node bin/srtw.mjs scout --brief examples/microscopy.json --dry-run
 node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
+
+# 离线列出候选，复制项目编号或仓库名放在 scan.json 后查看证据
+node bin/srtw.mjs lookup scan.json
 
 # 拆解单个仓库的依赖链并定位源码行
 node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep

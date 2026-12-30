@@ -48,7 +48,7 @@ You can also ask “Run SRTW before building an offline editor. Preview public s
 
 - **MCP Server**: stdio command `node bin/srtw.mjs mcp`
   - Server name: `srtw`
-  - Tools: `srtw_deanchor` (reframe goal), `srtw_plan` (offline query preview), `srtw_retrieve` (multi-source search), `srtw_expand_terms` (term expansion), `srtw_unwrap` (dependency & source-line trace)
+  - Tools: `srtw_deanchor` (reframe goal), `srtw_plan` (offline query preview), `srtw_retrieve` (multi-source search), `srtw_expand_terms` (term expansion), `srtw_unwrap` (dependency & source-line trace), `srtw_lookup` (pass `keep:true` to `srtw_retrieve`, then use its `snapshot` offline in the same session for up to 10 minutes)
 
 ### 2. CLI (`srtw`)
 
@@ -61,6 +61,9 @@ node bin/srtw.mjs deanchor "Electron desktop whiteboard with multi-agent cards"
 # Preview outbound queries first, then run
 node bin/srtw.mjs scout --brief examples/microscopy.json --dry-run
 node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html scan.html
+
+# List candidates offline. Append a family ID or owner/repo after scan.json to inspect the evidence.
+node bin/srtw.mjs lookup scan.json
 
 # Trace dependencies and pinned source lines for a single repo
 node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep

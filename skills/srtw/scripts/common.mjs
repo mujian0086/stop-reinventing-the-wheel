@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 export const DEFAULT = ['github', 'hn', 'arxiv', 'crossref', 'wiki', 'npm', 'pypi']
 export const SOURCES = [...DEFAULT, 'crates']
 export const HOSTS = Object.freeze({
