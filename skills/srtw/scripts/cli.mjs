@@ -13,8 +13,13 @@ const single={'--sources':'sources','--literal':'literal','-l':'literal','--lang
 const flags={'--discover':'discover','--show-hn':'showHN','--wiki-lists':'wikiLists','--deep':'deep','--zoom-out':'zoomOut','--no-hop':'noHop','--no-issues':'noIssues','--no-awesome':'noAwesome','--private':'private','--include-literal':'includeLiteral','--dry-run':'dryRun','--auth':'auth'}
 const files={'--evidence':'evidence','--out':'out','--html':'html','--brief':'brief','--template':'template'}
 function readJson(path,max=12_000_000){
-  invariant(path==='-'||statSync(path).size<=max,'文件超出上限')
-  const txt=readFileSync(path==='-'?0:path,'utf8')
+  let txt
+  try{
+    const stat=path==='-'?null:statSync(path)
+    if(stat&&!stat.isFile())throw Error()
+    if(!stat||stat.size<=max)txt=readFileSync(path==='-'?0:path,'utf8')
+  }catch{throw Error('无法读取输入文件。请检查文件是否存在及读取权限。')}
+  invariant(txt!==undefined,'文件超出上限')
   invariant(txt.length<=max,'文件超出上限')
   try{return JSON.parse(txt.replace(/^\uFEFF/,''))}catch{throw Error('输入不是有效 UTF-8 JSON')}
 }
