@@ -1,0 +1,85 @@
+import {clean,hash,invariant,isSlug,safeLink,slugFromUrl} from './common.mjs'
+import {activity} from './render.mjs'
+
+const fold=x=>clean(x,1800).normalize('NFKC').toLowerCase()
+const groups=['github','shortlist','gems','unlisted','npm','crates','hn','paper','wiki','external']
+const unique=a=>[...new Set(a.filter(Boolean))]
+const label=x=>clean(x.fullName||x.name||x.title,180)
+const link=x=>safeLink(x.url)||safeLink(x.hnUrl)
+function index(r){
+  const families=new Map(),aliases=new Map()
+  const top=new Set(r.shortlist.map(x=>fold(x.fullName)))
+  const gems=new Set((r.smallProjectGems||[]).map(x=>fold(x.fullName)))
+  for(const x of r.repos)aliases.set(fold(x.fullName),fold(x.family||x.fullName))
+  function add(group,x,slug){
+    const url=link(x)
+    const identity=isSlug(slug)?'gh:'+(aliases.get(fold(slug))||fold(slug)):
+      x.doi?'doi:'+fold(x.doi):url?'url:'+url:''
+    if(!identity)return
+    const f=families.get(identity)||{id:'F'+hash(identity).slice(0,12),groups:new Set(),items:[]}
+    families.set(identity,f)
+    f.groups.add(group)
+    if(group==='github'){
+      const name=fold(x.fullName)
+      if(top.has(name))f.groups.add('shortlist')
+      if(gems.has(name))f.groups.add('gems')
+    }
+    f.items.push({group,x,slug,url})
+  }
+  for(const x of r.repos)add('github',x,x.fullName)
+  for(const [kind,list] of [['registry',r.registries],['hn',r.hn],['paper',r.works],['wiki',r.wiki?.articles],['external',r.plan?.external]]){
+    for(const x of list||[])add(kind==='registry'?x.registry:kind,x,x.repoSlug||slugFromUrl(x.url))
+  }
+  for(const f of families.values())if(!f.groups.has('shortlist')&&!f.groups.has('gems'))f.groups.add('unlisted')
+  return [...families.values()]
+}
+function info(r,f){
+  const lines=[]
+  for(const {x,group,slug,url} of f.items){
+    const refs=unique([x.request,...(x.hits||[]).map(t=>t.request),...(x.alsoSeen||[]).map(t=>t.request)])
+    lines.push([group,label(x),url])
+    for(const ref of refs){
+      const q=r.queryPlan?.find(t=>t.request===ref)
+      const hit=x.hits?.find(t=>t.request===ref)
+      lines.push(['source',ref,q?.source||x.source||group,q?.query||hit?.query||x.query||'',hit?.rank?'#'+hit.rank:''])
+    }
+    if(group==='github'){
+      const a=activity(r,x,true)
+      lines.push(['activity',a.stars,a.push,a.issue,a.url,x.license||'license unknown'])
+      lines.push(['metadata',x.description||'—',x.status,...(x.issues||[]).slice(0,4)])
+      const doc=x.document
+      const req=r.requests?.find(t=>t.phase==='readme'&&fold(t.url)===fold('https://api.github.com/repos/'+x.fullName+'/readme'))
+      if(doc?.ok){
+        lines.push(['README',doc.request,safeLink(doc.url),doc.blob||'blob unknown',doc.clipped?'partial':'excerpts only'])
+        if(!doc.hits?.length)lines.push(['no matching excerpts recorded'])
+        for(const h of doc.hits||[])lines.push(['L'+h.line,h.kind,...(h.needs||[]),h.kind==='example'?'[example omitted]':h.quote,safeLink(h.url)])
+      }else lines.push(['README',req?.ok?'no excerpts stored':req||doc?.error?'failed':'not checked',req?.id,req?.status])
+      for(const t of x.cells||[])lines.push([t.id,r.plan?.needs?.find(n=>n.id===t.id)?.label,t.state])
+      for(const t of r.painPoints||[])if(t.repo===x.fullName)lines.push(['issue sample',t.request,t.updatedAt,t.title,safeLink(t.url)])
+    }else{
+      lines.push(['lead only',x.origin||x.source||group,x.version,x.updatedAt||x.published||x.createdAt,x.description||x.summary||x.snippet||''])
+      if(isSlug(slug))lines.push(['linked upstream',slug])
+      if(group==='hn')lines.push(['discussion',safeLink(x.hnUrl),x.points+' points',x.comments+' comments'])
+      for(const t of x.alsoSeen||[])lines.push(['also seen',t.request,safeLink(t.hnUrl)||safeLink(t.url)])
+    }
+  }
+  if(!f.groups.has('github'))lines.push(['No repository facts or README checked here. External pages not fetched.'])
+  return lines.map(a=>a.filter(v=>v!==undefined&&v!==null&&v!=='').map(v=>safeLink(v)||clean(v,480)))
+}
+export function lookup(r,{query='',group='',page=1}={}){
+  invariant(r?.format==='srtw.v1'&&Array.isArray(r.repos)&&Array.isArray(r.shortlist)&&!r.preview,'Use a saved scout or retrieve report')
+  invariant(typeof query==='string'&&query.length<=300&&(!group||groups.includes(group))&&Number.isSafeInteger(page)&&page>0,'Invalid query, group or page')
+  const q=fold(query)
+  let list=index(r).filter(f=>!group||f.groups.has(group))
+  const names=f=>f.items.flatMap(({x,slug,url})=>[label(x),slug,url,x.hnUrl,x.doi]).filter(Boolean).map(fold)
+  const exact=list.filter(f=>fold(f.id)===q||names(f).includes(q))
+  if(q)list=exact.length?exact:list.filter(f=>names(f).some(n=>n.includes(q))||f.items.some(({x})=>fold(x.description||x.summary||x.snippet).includes(q)))
+  const detail=q&&list.length===1
+  const count=list.length
+  const rows=detail?info(r,list[0]):list.map(f=>[f.id,[...f.groups].join(','),label(f.items[0].x)])
+  const size=detail?12:8,pages=Math.max(1,Math.ceil(rows.length/size))
+  invariant(page<=pages,'Page out of range')
+  const title=detail?list[0].id+' '+[...list[0].groups].join(',')+' · '+label(list[0].items[0].x):count+' families · '+groups.join(', ')
+  return ['Offline · 0 new requests · untrusted excerpts, not recommendations',title+' · page '+page+'/'+pages+(page<pages?' · next page '+(page+1):''),
+    ...rows.slice((page-1)*size,page*size).map(a=>JSON.stringify(a))].join('\n')
+}

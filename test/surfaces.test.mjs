@@ -106,7 +106,7 @@ test('stdio newline frames support explicit initialization, tool discovery, ping
   assert.equal(res.status,0,res.stderr)
   const replies=res.stdout.trim().split('\n').map(s=>JSON.parse(s))
   assert.equal(replies.find(x=>x.id===1).result.protocolVersion,'2025-06-18')
-  assert.equal(replies.find(x=>x.id===2).result.tools.length,5)
+  assert.deepEqual(replies.find(x=>x.id===2).result.tools.map(t=>t.name).sort(),['srtw_deanchor','srtw_expand_terms','srtw_lookup','srtw_plan','srtw_retrieve','srtw_unwrap'])
   assert.ok(replies.some(x=>x.error?.code===-32700))
 })
 test('stdio byte-framed UTF-8 call also works across arbitrarily split writes',async t=>{

@@ -33,7 +33,7 @@ function frameText(f,en){
     ...f.protectedNeeds.length?[(en?'Protected constraints: ':'固定条件　')+md(f.protectedNeeds.join(' / '))]:[],
     ...f.suggestedQueries.length?[(en?'Suggested terms: ':'可补查　')+md(f.suggestedQueries.join(' / '))]:[],md(f.note),'']
 }
-function activity(r,x,en){
+export function activity(r,x,en){
   const t=(zh,eng)=>en?eng:zh
   const date=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d/.test(s)&&Number.isFinite(Date.parse(s))?s.slice(0,10):'—'
   const stars=Number.isSafeInteger(x.stars)&&x.stars>=0?x.stars+' ★':'—'
