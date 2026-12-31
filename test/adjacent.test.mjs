@@ -31,3 +31,20 @@ test('MCP presents the same unverified leads separately',async()=>{
   assert.equal(result.structuredContent.adjacentLeads[2].rank,3)
   assert.ok(!result.structuredContent.shortlist.some(x=>x.fullName.startsWith('radio/')))
 })
+
+test('crowded discovery cannot hide adjacent evidence, leaders, query status or cost',async()=>{
+  const r=await engine({...args,literal:'shipping',mode:'scout',noIssues:true},{transport,clock:new Map()})
+  r.plan.discover=true
+  const items=Array.from({length:70},(_,i)=>({id:i,title:'Extra '+i,url:'https://example.org/'+i}))
+  r.discovery={items:items.slice(0,5),community:items}
+  for(const padding of [0,650]){
+    for(const x of items)x.title='Extra '+x.id+'x'.repeat(padding)
+    const text=renderCompact(r)
+    assert.ok(text.length<=16000)
+    assert.ok(text.split('\n').length<=55)
+    assert.match(text,/radio\/echo2.*offTopic/)
+    assert.match(text,/Queries · |查询 · /)
+    assert.match(text,/Requests: |成本/)
+    for(const x of [...r.shortlist.slice(0,3),...r.smallProjectGems.slice(0,4)])assert.ok(text.includes(x.fullName))
+  }
+})

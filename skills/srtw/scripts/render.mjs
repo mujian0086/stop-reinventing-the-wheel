@@ -175,9 +175,13 @@ export function renderCompact(r,opts={}){
   out.push(en?'Requests: '+r.cost.requests+'. Static leads only; no third-party code executed.':'成本　'+r.cost.requests+' 次请求。来源只作线索，未运行第三方代码。')
   // Reserve the v1 leaders, evidence, gems and cost before optional reading links.
   const extras=discoveryLines(r,en,true).filter(Boolean)
-  const result=[...out,...extras.slice(0,Math.max(0,55-out.length))].join('\n')
-  const proof=[...adjacentLines(r,en),...evidenceLines(r,opts,en,true)]
-  if(result.length<=16000){
+  const adjacent=adjacentLines(r,en)
+  // Reserve source positions and the query summary ahead of optional community links.
+  const status=r.queryPlan?.length?extras.splice(-1):[]
+  const room=Math.max(0,55-out.length-adjacent.length-status.length)
+  const result=[...out,...adjacent,...extras.slice(0,room),...status].join('\n')
+  const proof=evidenceLines(r,opts,en,true)
+  if(result.length<=16000&&result.split('\n').length<=55){
     let text=result
     for(const row of proof){
       if(text.split('\n').length>=55||text.length+row.length+1>16000)break
@@ -194,8 +198,8 @@ export function renderCompact(r,opts={}){
   if(r.smallProjectGems?.length)priority.push((en?'Small-Project Gems: ':'低星组件　')+
     r.smallProjectGems.slice(0,4).map(g=>link(g.fullName,g.url)+' '+g.stars+'★').join(' · '))
   priority.push(out.at(-1),en?'See full report for details.':'逐项原文见完整报告。')
-  if(r.queryPlan?.length)priority.push(extras.pop())
-  for(const row of [...adjacentLines(r,en),...extras,...out.slice(1,-1)]){
+  priority.push(...status)
+  for(const row of [...adjacent,...extras,...out.slice(1,-1)]){
     if(priority.length>=55)break
     if(!priority.includes(row)&&priority.join('\n').length+1+row.length<=16000)priority.push(row)
   }
