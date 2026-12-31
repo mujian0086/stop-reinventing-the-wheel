@@ -1,4 +1,4 @@
-import {clean,github,pathOk,hash,invariant,isSlug,safeLink,slugFromUrl} from './common.mjs'
+import {filterSecrets,clean,github,pathOk,hash,invariant,isSlug,safeLink,slugFromUrl} from './common.mjs'
 import {activity} from './render.mjs'
 
 const fold=x=>clean(x,1800).normalize('NFKC').toLowerCase()
@@ -93,7 +93,7 @@ function info(r,f){
   if(!f.groups.has('github'))lines.push(['No repository facts or README checked here. External pages not fetched.'])
   return lines.map(a=>a.filter(v=>v!==undefined&&v!==null&&v!=='').map(v=>safeLink(v)||clean(v,480)))
 }
-export function lookup(r,{query='',group='',page=1}={}){
+function view(r,{query='',group='',page=1}={}){
   invariant(r?.format==='srtw.v1'&&Array.isArray(r.repos)&&Array.isArray(r.shortlist)&&!r.preview,'Use a saved scout or retrieve report')
   invariant(typeof query==='string'&&query.length<=300&&(!group||groups.includes(group))&&Number.isSafeInteger(page)&&page>0,'Invalid query, group or page')
   const q=fold(query)
@@ -109,4 +109,44 @@ export function lookup(r,{query='',group='',page=1}={}){
   const title=detail?list[0].id+' '+[...list[0].groups].join(',')+' · '+label(list[0].items[0].x):count+' families · '+groups.join(', ')
   return ['Offline · 0 new requests · untrusted excerpts, not recommendations',title+' · page '+page+'/'+pages+(page<pages?' · next page '+(page+1):''),
     ...rows.slice((page-1)*size,page*size).map(a=>JSON.stringify(a))].join('\n')
+}
+
+// Host-supplied leads only. Never resolve short links or use post text in queries.
+function social(r,posts,status){
+  invariant(Array.isArray(posts)&&posts.length<=50,'Use at most 50 public X posts')
+  invariant(['imported','empty','limited','unavailable','failed'].includes(status)&&
+    (status!=='empty'||!posts.length)&&(status!=='imported'||posts.length),'Invalid X receipt')
+  const seen=new Set(),edges=new Map()
+  for(const p of posts){
+    const m=typeof p?.url==='string'&&p.url.length<=512&&p.url.match(/^https:\/\/(?:www\.|mobile\.)?(?:twitter|x)\.com\/(?:\w{1,15}|i\/web)\/status\/([1-9]\d{0,19})(?:[?#].*)?$/i)
+    invariant(m&&(p.id===undefined||p.id===m[1])&&typeof p.text==='string'&&p.text.length<=16000,'Invalid public X post or mismatched ID')
+    const id=m[1],url='https://x.com/i/web/status/'+id
+    seen.add(id)
+    const plain=clean(p.text.replace(/https?:\/\/\S+/gi,' '),140)
+    const title='X '+id+' '+(filterSecrets(plain)?'[excerpt withheld]':plain)
+    const links=p.links??[]
+    invariant(Array.isArray(links)&&links.length<=12&&links.every(x=>typeof x==='string'&&x.length<=500),'Invalid post links')
+    const refs=[...links,...(p.text.match(/(?<![\w:/?=&])https:\/\/github\.com\/[^\s<>"']+/gi)||[]).map(t=>t.replace(/[.,;:!?)\]]+$/,''))]
+    const repos=unique(refs.filter(x=>/^https:\/\/github\.com\//i.test(x)).map(slugFromUrl).filter(x=>x&&!filterSecrets(x)).map(fold))
+    invariant(repos.length<=12,'Too many repository links')
+    for(const repoSlug of repos.length?repos:['']){
+      const key=id+':'+repoSlug
+      if(!edges.has(key))edges.set(key,{origin:'host X',title:repoSlug?repoSlug+' · '+title:title,url,repoSlug,
+        published:typeof p.date==='string'&&Number.isFinite(Date.parse(p.date))?new Date(p.date).toISOString():undefined})
+    }
+  }
+  const linked=new Set([...edges.values()].filter(x=>x.repoSlug).map(x=>x.url))
+  const leads=[...edges.values()].filter(x=>x.repoSlug||!linked.has(x.url))
+  invariant(leads.length<=80,'Split the X inbox into smaller batches')
+  return {overlay:{...r,plan:{...r.plan,external:[...(r.plan?.external||[]),...leads]}},
+    note:'X · host '+status+' · '+seen.size+' unique posts · unverified, no coverage claim'}
+}
+export function lookup(r,{xInbox,xStatus,...options}={}){
+  if(xInbox===undefined&&xStatus===undefined)return view(r,options)
+  const {overlay,note}=social(r,xInbox??[],xStatus??'imported')
+  if(!options.query&&!options.group){
+    options.group='external'
+    overlay.plan.external=overlay.plan.external.filter(x=>x.origin==='host X')
+  }
+  return note+'\n'+view(overlay,options)
 }
