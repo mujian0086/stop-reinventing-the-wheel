@@ -2,7 +2,7 @@ import {localEvidence} from './local-evidence.mjs'
 import {recordBook} from './record-book.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {clean,esc,md,safeLink,safeJson,cjk,VERSION} from './common.mjs'
+import {github,clean,esc,md,safeLink,safeJson,cjk,VERSION} from './common.mjs'
 function link(name,url) {
   const u=safeLink(url)
   return u?'['+md(name)+']('+u.replace(/\(/g,'%28').replace(/\)/g,'%29')+')':md(name)
@@ -110,6 +110,41 @@ function evidenceLines(r,opts,en,compact=false){
     return (compact?(en?'Local note · untested · ':'本地复核 · 未实测 · '):'- ')+parts.join(' · ')
   })
 }
+// Source positions are provenance only. Never modify the combined ranking.
+export function adjacentLeads(r){
+  const seen=new Set([...(r.shortlist||[]),...(r.smallProjectGems||[])].map(x=>x.fullName))
+  const groups=[]
+  for(const q of r.queryPlan||[]){
+    if(q.source!=='github'||q.phase!=='adjacent'||!q.request)continue
+    const req=r.requests?.find(x=>x.id===q.request&&x.planId===q.id&&x.source==='github'&&x.phase==='adjacent'&&x.ok)
+    if(!req||!Number.isInteger(req.rows))continue
+    const rows=[]
+    for(const [i,x] of (r.repos||[]).entries()){
+      const hit=x.hits?.find(h=>h.request===req.id&&h.track==='adjacent'&&h.query===q.query)
+      if(!hit||!Number.isInteger(hit.rank)||hit.rank<1||hit.rank>Math.min(3,req.rows)||!github(x.fullName)||seen.has(x.fullName))continue
+      rows.push({fullName:x.fullName,url:github(x.fullName),stars:x.stars,rank:hit.rank,combined:i+1,offTopic:x.offTopic,eligible:x.eligible})
+    }
+    if(rows.length)groups.push({request:req.id,query:q.query,rows:rows.sort((a,b)=>a.rank-b.rank)})
+  }
+  const result=[]
+  for(let i=0;i<3;i++)for(const g of groups){
+    const row=g.rows[i]
+    if(!row||seen.has(row.fullName))continue
+    result.push({request:g.request,query:g.query,...row})
+    seen.add(row.fullName)
+    if(result.length===6)return result
+  }
+  return result
+}
+function adjacentLines(r,en){
+  const leads=adjacentLeads(r)
+  return [...new Set(leads.map(x=>x.request))].map(id=>{
+    const rows=leads.filter(x=>x.request===id)
+    return (en?'Unverified adjacent leads · not recommendations (source → overall) ':'待核相邻机制线索 · 非推荐（来源排名 → 综合排名）')+
+      md(id)+' · '+md(rows[0].query)+' · '+rows.map(x=>link(x.fullName,x.url)+' '+x.stars+'★ '+x.rank+'→'+x.combined+
+        (x.offTopic?' offTopic':'')+(x.eligible===false?(en?' ineligible':' 未入选'):'')).join(' · ')
+  })
+}
 export function renderCompact(r,opts={}){
   if(!r.shortlist||r.framingOnly||r.preview)return renderMarkdown(r).split('\n').filter(Boolean).slice(0,55).join('\n')
   const en=isEnglish(r)
@@ -141,7 +176,7 @@ export function renderCompact(r,opts={}){
   // Reserve the v1 leaders, evidence, gems and cost before optional reading links.
   const extras=discoveryLines(r,en,true).filter(Boolean)
   const result=[...out,...extras.slice(0,Math.max(0,55-out.length))].join('\n')
-  const proof=evidenceLines(r,opts,en,true)
+  const proof=[...adjacentLines(r,en),...evidenceLines(r,opts,en,true)]
   if(result.length<=16000){
     let text=result
     for(const row of proof){
@@ -160,7 +195,7 @@ export function renderCompact(r,opts={}){
     r.smallProjectGems.slice(0,4).map(g=>link(g.fullName,g.url)+' '+g.stars+'★').join(' · '))
   priority.push(out.at(-1),en?'See full report for details.':'逐项原文见完整报告。')
   if(r.queryPlan?.length)priority.push(extras.pop())
-  for(const row of [...extras,...out.slice(1,-1)]){
+  for(const row of [...adjacentLines(r,en),...extras,...out.slice(1,-1)]){
     if(priority.length>=55)break
     if(!priority.includes(row)&&priority.join('\n').length+1+row.length<=16000)priority.push(row)
   }
@@ -238,6 +273,7 @@ export function renderMarkdown(r,opts={}){
   if(r.smallProjectGems?.length){
     lines.push(en?'## Small-Project Gems (≤300★)':'## 值得关注的低星真组件 (≤300★)','',...r.smallProjectGems.map(g=>'- '+link(g.fullName,g.url)+' · '+g.stars+'★ · '+md(g.license||(en?'license unknown':'许可待查'))+' · '+md(g.pushedAt||'—')+' · '+g.trustSignals.map(md).join(', ')+(g.description?' — '+md(g.description.slice(0,88)):'')),'')
   }
+  for(const row of adjacentLines(r,en))lines.push(row,'')
   const proof=evidenceLines(r,opts,en)
   if(proof.length)lines.push(en?'## Local source notes · not tested':'## 本地复核依据 · 未实测','',...proof,'')
   const points=r.painPoints||r.results?.flatMap(t=>t.painPoints)||[]
