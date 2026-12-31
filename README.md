@@ -65,6 +65,9 @@ node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html 
 # List candidates offline. Append a family ID or owner/repo after scan.json to inspect the evidence.
 node bin/srtw.mjs lookup scan.json
 
+# Optional offline import of public X posts (JSON array with url and text). No X search.
+node bin/srtw.mjs lookup scan.json --x-inbox posts.json
+
 # Trace dependencies and pinned source lines for a single repo
 node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep
 ```

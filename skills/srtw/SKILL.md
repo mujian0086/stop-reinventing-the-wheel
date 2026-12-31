@@ -27,4 +27,4 @@ Use Node.js 20.11 or later. Zero external dependencies. Resolve `scripts/cli.mjs
 
 Return a concise decision memo in the user's language: what can be reused (including overlooked low-star components), what remains uncertain, what evidence would flip the choice, and the cheapest next check. Cite primary links. Never claim universal absence or auto-approve architecture.
 
-The optional stdio MCP entry `node scripts/cli.mjs mcp` (server `srtw`) exposes `srtw_deanchor`, `srtw_plan`, `srtw_retrieve`, `srtw_expand_terms`, and `srtw_unwrap`.
+The optional stdio MCP entry `node scripts/cli.mjs mcp` (server `srtw`) exposes `srtw_deanchor`, `srtw_plan`, `srtw_retrieve`, `srtw_expand_terms`, `srtw_unwrap`, and `srtw_lookup`.

@@ -65,6 +65,9 @@ node bin/srtw.mjs scout --brief examples/microscopy.json --out scan.json --html 
 # 离线列出候选，复制项目编号或仓库名放在 scan.json 后查看证据
 node bin/srtw.mjs lookup scan.json
 
+# 可选，离线导入公开 X 帖子（含 url 和 text 的 JSON 数组），不会自动搜索 X
+node bin/srtw.mjs lookup scan.json --x-inbox posts.json
+
 # 拆解单个仓库的依赖链并定位源码行
 node bin/srtw.mjs unwrap JaneliaSciComp/chunkmirage --deep
 ```
